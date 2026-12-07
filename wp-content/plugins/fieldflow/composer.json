@@ -1,0 +1,14 @@
+{
+    "name": "fieldflow/fieldflow",
+    "description": "FieldFlow - Field Service Management System for WordPress",
+    "type": "wordpress-plugin",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "FieldFlow\\": "src/"
+        }
+    },
+    "require": {
+        "php": "^8.2"
+    }
+}

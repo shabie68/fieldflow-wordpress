@@ -1,0 +1,2490 @@
+<?php
+
+namespace FieldFlow\Admin;
+
+defined('ABSPATH') || exit;
+
+use FieldFlow\Repositories\CustomerRepository;
+use FieldFlow\Services\CustomerService;
+use FieldFlow\Repositories\CustomerAddressRepository;
+use FieldFlow\Services\CustomerAddressService;
+use FieldFlow\Repositories\ServiceRepository;
+use FieldFlow\Services\ServiceService;
+use FieldFlow\Repositories\BookingRepository;
+use FieldFlow\Services\BookingService;
+
+final class AdminMenu
+{
+    public function register(): void
+    {
+        add_menu_page(
+            'FieldFlow',
+            'FieldFlow',
+            'manage_options',
+            'fieldflow',
+            [$this, 'renderDashboard'],
+            'dashicons-clipboard',
+            26
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Customers',
+            'Customers',
+            'manage_options',
+            'fieldflow-customers',
+            [$this, 'renderCustomers']
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Services',
+            'Services',
+            'manage_options',
+            'fieldflow-services',
+            [$this, 'renderServices']
+        );
+
+        add_submenu_page(
+            null,
+            'Add Customer',
+            'Add Customer',
+            'manage_options',
+            'fieldflow-add-customer',
+            [$this, 'renderAddCustomer']
+        );
+
+        add_submenu_page(
+            null,
+            'Customer Details',
+            'Customer Details',
+            'manage_options',
+            'fieldflow-view-customer',
+            [$this, 'renderViewCustomer']
+        );
+
+        add_submenu_page(
+            null,
+            'Edit Customer',
+            'Edit Customer',
+            'manage_options',
+            'fieldflow-edit-customer',
+            [$this, 'renderEditCustomer']
+        );
+
+        add_submenu_page(
+            null,
+            'Add Customer Address',
+            'Add Customer Address',
+            'manage_options',
+            'fieldflow-add-customer-address',
+            [$this, 'renderAddCustomerAddress']
+        );
+
+        add_submenu_page(
+            null,
+            'Edit Customer Address',
+            'Edit Customer Address',
+            'manage_options',
+            'fieldflow-edit-customer-address',
+            [$this, 'renderEditCustomerAddress']
+        );
+
+        add_submenu_page(
+            null,
+            'Add Service',
+            'Add Service',
+            'manage_options',
+            'fieldflow-add-service',
+            [$this, 'renderAddService']
+        );
+
+        add_submenu_page(
+            null,
+            'Edit Service',
+            'Edit Service',
+            'manage_options',
+            'fieldflow-edit-service',
+            [$this, 'renderEditService']
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Bookings',
+            'Bookings',
+            'manage_options',
+            'fieldflow-bookings',
+            [$this, 'renderBookings']
+        );
+
+        add_submenu_page(
+            null,
+            'Booking Details',
+            'Booking Details',
+            'manage_options',
+            'fieldflow-view-booking',
+            [$this, 'renderViewBooking']
+        );
+    }
+
+    public function renderDashboard(): void
+    {
+        echo '<div class="wrap">';
+        echo '<h1>FieldFlow Dashboard</h1>';
+        echo '<p>Welcome to FieldFlow. Your Field Service Management System.</p>';
+        echo '</div>';
+    }
+
+
+    public function renderCustomers(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to access this page.', 'fieldflow'));
+        }
+
+        $repository = new CustomerRepository();
+
+        $search = isset($_GET['customer_search'])
+            ? sanitize_text_field(wp_unslash($_GET['customer_search']))
+            : '';
+
+        $per_page = 10;
+
+        $current_page = isset($_GET['paged'])
+            ? max(1, absint($_GET['paged']))
+            : 1;
+
+        $total_customers = $repository->count($search);
+
+        $total_pages = (int) ceil($total_customers / $per_page);
+
+        if ($total_pages > 0 && $current_page > $total_pages) {
+            $current_page = $total_pages;
+        }
+
+        $customers = $repository->paginate(
+            $current_page,
+            $per_page,
+            $search
+        );
+
+        echo '<div class="wrap">';
+
+        echo '<h1 class="wp-heading-inline">Customers</h1>';
+
+        echo '<a href="' . esc_url(
+            admin_url('admin.php?page=fieldflow-add-customer')
+        ) . '" class="page-title-action">Add Customer</a>';
+
+
+        echo '<form method="get" style="margin-top: 20px;">';
+
+        echo '<input type="hidden" name="page" value="fieldflow-customers">';
+
+        echo '<input
+            type="search"
+            name="customer_search"
+            value="' . esc_attr($search) . '"
+            placeholder="Search customers..."
+        >';
+
+        submit_button('Search', 'secondary', '', false);
+
+        if ($search !== '') {
+            echo ' <a href="' . esc_url(
+                admin_url('admin.php?page=fieldflow-customers')
+            ) . '" class="button">Clear</a>';
+        }
+
+        echo '</form>';
+
+        echo '<p>';
+        echo esc_html(
+            sprintf(
+                'Showing %d of %d customers.',
+                count($customers),
+                $total_customers
+            )
+        );
+        echo '</p>';
+
+        echo '<table class="widefat striped">';
+
+        echo '<thead><tr>';
+        echo '<th>ID</th>';
+        echo '<th>Customer</th>';
+        echo '<th>Type</th>';
+        echo '<th>Email</th>';
+        echo '<th>Phone</th>';
+        echo '<th>Status</th>';
+        echo '<th>Created</th>';
+        echo '<th>Actions</th>';
+        echo '</tr></thead>';
+
+        echo '<tbody>';
+
+        if (empty($customers)) {
+            echo '<tr><td colspan="8">No customers found.</td></tr>';
+        } else {
+            foreach ($customers as $customer) {
+                $name = $customer->customer_type === 'business'
+                    ? $customer->company_name
+                    : trim($customer->first_name . ' ' . $customer->last_name);
+
+                echo '<tr>';
+                echo '<td>' . esc_html($customer->id) . '</td>';
+                echo '<td>' . esc_html($name) . '</td>';
+                echo '<td>' . esc_html(ucfirst($customer->customer_type)) . '</td>';
+                echo '<td>' . esc_html($customer->email ?? '—') . '</td>';
+                echo '<td>' . esc_html($customer->phone ?? '—') . '</td>';
+                echo '<td>' . esc_html(ucfirst($customer->status)) . '</td>';
+                echo '<td>' . esc_html($customer->created_at) . '</td>';
+
+                $view_url = add_query_arg(
+                    [
+                        'page' => 'fieldflow-view-customer',
+                        'customer_id' => $customer->id,
+                    ],
+                    admin_url('admin.php')
+                );
+
+                echo '<td>';
+                echo '<a href="' . esc_url($view_url) . '">View</a>';
+                echo '</td>';
+
+                echo '</tr>';
+            }
+        }
+
+        echo '</tbody>';
+        echo '</table>';
+
+        if ($total_pages > 1) {
+            $pagination_base = add_query_arg(
+                [
+                    'page' => 'fieldflow-customers',
+                    'customer_search' => $search,
+                    'paged' => '%#%',
+                ],
+                admin_url('admin.php')
+            );
+
+            echo '<div class="tablenav"><div class="tablenav-pages">';
+
+            echo wp_kses_post(
+                paginate_links([
+                    'base' => $pagination_base,
+                    'format' => '',
+                    'current' => $current_page,
+                    'total' => $total_pages,
+                    'prev_text' => '&laquo; Previous',
+                    'next_text' => 'Next &raquo;',
+                ])
+            );
+
+            echo '</div></div>';
+        }
+
+        echo '</div>';
+    }
+
+    public function renderAddService(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Add New Service', 'fieldflow'); ?></h1>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="fieldflow_create_service">
+
+                <?php wp_nonce_field('fieldflow_create_service'); ?>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">
+                            <label for="name">
+                                <?php esc_html_e('Service Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="name"
+                                id="name"
+                                class="regular-text"
+                                maxlength="190"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="description">
+                                <?php esc_html_e('Description', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <textarea
+                                name="description"
+                                id="description"
+                                class="large-text"
+                                rows="5"
+                            ></textarea>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="category">
+                                <?php esc_html_e('Category', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="category"
+                                id="category"
+                                class="regular-text"
+                                maxlength="100"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="base_price">
+                                <?php esc_html_e('Base Price', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="number"
+                                name="base_price"
+                                id="base_price"
+                                min="0"
+                                step="0.01"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="estimated_duration">
+                                <?php esc_html_e('Estimated Duration (minutes)', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="number"
+                                name="estimated_duration"
+                                id="estimated_duration"
+                                min="1"
+                                max="65535"
+                                value="60"
+                                required
+                            >
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button(__('Create Service', 'fieldflow')); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+    public function renderEditService(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $service_id = isset($_GET['service_id'])
+            ? absint($_GET['service_id'])
+            : 0;
+
+        if (!$service_id) {
+            wp_die(
+                esc_html__('Invalid service ID.', 'fieldflow'),
+                '',
+                ['response' => 400]
+            );
+        }
+
+        $repository = new ServiceRepository();
+        $service = $repository->find($service_id);
+
+        if (!$service) {
+            wp_die(
+                esc_html__('Service not found.', 'fieldflow'),
+                '',
+                ['response' => 404]
+            );
+        }
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Edit Service', 'fieldflow'); ?></h1>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="fieldflow_update_service">
+                <input type="hidden" name="service_id" value="<?php echo esc_attr($service->id); ?>">
+
+                <?php wp_nonce_field('fieldflow_update_service_' . $service->id); ?>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">
+                            <label for="name">
+                                <?php esc_html_e('Service Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="name"
+                                id="name"
+                                class="regular-text"
+                                maxlength="190"
+                                value="<?php echo esc_attr($service->name); ?>"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="description">
+                                <?php esc_html_e('Description', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <textarea
+                                name="description"
+                                id="description"
+                                class="large-text"
+                                rows="5"
+                            ><?php echo esc_textarea($service->description ?? ''); ?></textarea>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="category">
+                                <?php esc_html_e('Category', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="category"
+                                id="category"
+                                class="regular-text"
+                                maxlength="100"
+                                value="<?php echo esc_attr($service->category); ?>"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="base_price">
+                                <?php esc_html_e('Base Price', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="number"
+                                name="base_price"
+                                id="base_price"
+                                min="0"
+                                step="0.01"
+                                value="<?php echo esc_attr($service->base_price); ?>"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="estimated_duration">
+                                <?php esc_html_e('Estimated Duration (minutes)', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="number"
+                                name="estimated_duration"
+                                id="estimated_duration"
+                                min="1"
+                                max="65535"
+                                value="<?php echo esc_attr($service->estimated_duration); ?>"
+                                required
+                            >
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button(__('Update Service', 'fieldflow')); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+    public function renderBookings(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You are not allowed to access this page.');
+        }
+
+        $repository = new BookingRepository();
+
+        $page = max(1, absint($_GET['paged'] ?? 1));
+
+        $search = sanitize_text_field(
+            wp_unslash($_GET['s'] ?? '')
+        );
+
+        $status = sanitize_key(
+            wp_unslash($_GET['status'] ?? '')
+        );
+
+        $per_page = 10;
+
+        $bookings = $repository->paginate(
+            $page,
+            $per_page,
+            $search,
+            $status
+        );
+
+        $total = $repository->count($search, $status);
+
+        $total_pages = (int) ceil($total / $per_page);
+
+        ?>
+        <div class="wrap">
+            <h1 class="wp-heading-inline">Bookings</h1>
+
+            <hr class="wp-header-end">
+
+            <form method="get">
+                <input type="hidden" name="page" value="fieldflow-bookings">
+
+                <p class="search-box">
+                    <label class="screen-reader-text" for="booking-search">
+                        Search Bookings
+                    </label>
+
+                    <input
+                        type="search"
+                        id="booking-search"
+                        name="s"
+                        value="<?php echo esc_attr($search); ?>"
+                        placeholder="Booking number, service or city"
+                    >
+
+                    <input
+                        type="submit"
+                        class="button"
+                        value="Search Bookings"
+                    >
+                </p>
+
+                <div class="tablenav top">
+                    <div class="alignleft actions">
+                        <select name="status">
+                            <option value="">All statuses</option>
+
+                            <?php
+                            $statuses = [
+                                'pending'    => 'Pending',
+                                'confirmed'  => 'Confirmed',
+                                'assigned'   => 'Assigned',
+                                'in_progress' => 'In Progress',
+                                'completed'  => 'Completed',
+                                'cancelled'  => 'Cancelled',
+                            ];
+
+                            foreach ($statuses as $value => $label) :
+                            ?>
+                                <option
+                                    value="<?php echo esc_attr($value); ?>"
+                                    <?php selected($status, $value); ?>
+                                >
+                                    <?php echo esc_html($label); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+
+                        <button type="submit" class="button">
+                            Filter
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>Booking Number</th>
+                        <th>Service</th>
+                        <th>Customer ID</th>
+                        <th>Requested Date</th>
+                        <th>City</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (empty($bookings)) : ?>
+                        <tr>
+                            <td colspan="8">No bookings found.</td>
+                        </tr>
+                    <?php else : ?>
+                        <?php foreach ($bookings as $booking) : ?>
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <?php echo esc_html($booking->booking_number); ?>
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->service_name); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->customer_id); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->requested_date); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->city); ?>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    echo esc_html(
+                                        $booking->currency_code . ' ' . $booking->service_price
+                                    );
+                                    ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html(ucwords(str_replace('_', ' ', $booking->status))); ?>
+                                </td>
+
+                                <td>
+                                    <a
+                                        href="<?php echo esc_url(
+                                            admin_url(
+                                                'admin.php?page=fieldflow-view-booking&booking_id=' .
+                                                absint($booking->id)
+                                            )
+                                        ); ?>"
+                                    >
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+
+            <?php if ($total_pages > 1) : ?>
+                <div class="tablenav">
+                    <div class="tablenav-pages">
+                        <?php
+                        echo wp_kses_post(
+                            paginate_links([
+                                'base' => add_query_arg(
+                                    [
+                                        'page'   => 'fieldflow-bookings',
+                                        'paged'  => '%#%',
+                                        's'      => $search,
+                                        'status' => $status,
+                                    ],
+                                    admin_url('admin.php')
+                                ),
+                                'format'    => '',
+                                'current'   => $page,
+                                'total'     => $total_pages,
+                                'prev_text' => '&laquo;',
+                                'next_text' => '&raquo;',
+                            ])
+                        );
+                        ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    public function renderViewBooking(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to access this page.', 'fieldflow')
+            );
+        }
+
+        $booking_id = isset($_GET['booking_id'])
+            ? absint($_GET['booking_id'])
+            : 0;
+
+        if ($booking_id <= 0) {
+            wp_die(esc_html__('Invalid booking ID.', 'fieldflow'));
+        }
+
+        $booking_repository = new BookingRepository();
+        $booking = $booking_repository->find($booking_id);
+
+        if (!$booking) {
+            wp_die(esc_html__('Booking not found.', 'fieldflow'));
+        }
+
+        echo '<div class="wrap">';
+
+        echo '<h1>' . esc_html($booking->booking_number) . '</h1>';
+
+        echo '<p><a href="' . esc_url(
+            admin_url('admin.php?page=fieldflow-bookings')
+        ) . '" class="button">&larr; Back to Bookings</a></p>';
+
+        echo '<h2>Booking Information</h2>';
+
+        echo '<table class="form-table">';
+
+        $fields = [
+            'Booking Number' => $booking->booking_number,
+            'Status' => ucfirst(str_replace('_', ' ', $booking->status)),
+            'Service' => $booking->service_name,
+            'Service Price' => $booking->currency_code . ' ' . $booking->service_price,
+            'Estimated Duration' => $booking->estimated_duration . ' minutes',
+            'Requested Date' => $booking->requested_date,
+            'Requested Time' => $booking->requested_time ?: 'Not specified',
+            'Customer ID' => $booking->customer_id,
+            'Service ID' => $booking->service_id,
+        ];
+
+        foreach ($fields as $label => $value) {
+            echo '<tr>';
+            echo '<th scope="row">' . esc_html($label) . '</th>';
+            echo '<td>' . esc_html((string) $value) . '</td>';
+            echo '</tr>';
+        }
+
+        echo '</table>';
+
+        echo '<h2>Service Address</h2>';
+
+        echo '<table class="form-table">';
+
+        $address_fields = [
+            'Address Line 1' => $booking->address_line_1,
+            'Address Line 2' => $booking->address_line_2 ?: '—',
+            'City' => $booking->city,
+            'State' => $booking->state ?: '—',
+            'Postal Code' => $booking->postal_code ?: '—',
+            'Country' => $booking->country_code,
+        ];
+
+        foreach ($address_fields as $label => $value) {
+            echo '<tr>';
+            echo '<th scope="row">' . esc_html($label) . '</th>';
+            echo '<td>' . esc_html((string) $value) . '</td>';
+            echo '</tr>';
+        }
+
+        echo '</table>';
+
+        echo '<h2>Notes</h2>';
+
+        echo '<table class="form-table">';
+
+        echo '<tr>';
+        echo '<th scope="row">Customer Notes</th>';
+        echo '<td>' . nl2br(esc_html($booking->customer_notes ?: '—')) . '</td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th scope="row">Admin Notes</th>';
+        echo '<td>' . nl2br(esc_html($booking->admin_notes ?: '—')) . '</td>';
+        echo '</tr>';
+
+        echo '</table>';
+
+        // Booking status actions.
+        echo '<h2>Booking Actions</h2>';
+
+        $available_statuses = [
+            'pending' => [
+                'confirmed' => 'Confirm Booking',
+                'cancelled' => 'Cancel Booking',
+            ],
+            'confirmed' => [
+                'assigned' => 'Mark as Assigned',
+                'cancelled' => 'Cancel Booking',
+            ],
+            'assigned' => [
+                'in_progress' => 'Start Work',
+                'cancelled' => 'Cancel Booking',
+            ],
+            'in_progress' => [
+                'completed' => 'Complete Booking',
+            ],
+        ];
+
+        $actions = $available_statuses[$booking->status] ?? [];
+
+        if (empty($actions)) {
+            echo '<p>No further status changes are available.</p>';
+        } else {
+            foreach ($actions as $next_status => $label) {
+                echo '<form method="POST" action="' .
+                    esc_url(admin_url('admin-post.php')) .
+                    '" style="display:inline-block; margin-right:8px;">';
+
+                echo '<input type="hidden" name="action" value="fieldflow_update_booking_status">';
+
+                echo '<input type="hidden" name="booking_id" value="' .
+                    esc_attr($booking_id) . '">';
+
+                echo '<input type="hidden" name="status" value="' .
+                    esc_attr($next_status) . '">';
+
+                wp_nonce_field(
+                    'fieldflow_update_booking_status_' . $booking_id
+                );
+
+                echo '<button type="submit" class="button button-primary" onclick="return confirm(\'' .
+                    esc_js('Are you sure you want to ' . strtolower($label) . '?') .
+                    '\');">';
+
+                echo esc_html($label);
+
+                echo '</button>';
+
+                echo '</form>';
+            }
+        }
+
+        echo '</div>';
+    }
+
+
+    public function handleUpdateBookingStatus(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You do not have permission to perform this action.');
+        }
+
+        $booking_id = isset($_POST['booking_id'])
+            ? absint($_POST['booking_id'])
+            : 0;
+
+        $status = isset($_POST['status'])
+            ? sanitize_key(wp_unslash($_POST['status']))
+            : '';
+
+        if ($booking_id <= 0) {
+            wp_die('Invalid booking ID.');
+        }
+
+        check_admin_referer(
+            'fieldflow_update_booking_status_' . $booking_id
+        );
+
+        $booking_repository = new BookingRepository();
+
+        $booking_service = new BookingService(
+            $booking_repository,
+            new CustomerRepository(),
+            new CustomerAddressRepository(),
+            new ServiceRepository()
+        );
+
+        $result = $booking_service->updateStatus(
+            $booking_id,
+            $status
+        );
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-view-booking',
+                    'booking_id' => $booking_id,
+                    'status_updated' => '1',
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+    public function renderServices(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $repository = new ServiceRepository();
+
+        $search = isset($_GET['service_search'])
+            ? sanitize_text_field(wp_unslash($_GET['service_search']))
+            : '';
+
+        $status = isset($_GET['service_status'])
+            ? sanitize_key(wp_unslash($_GET['service_status']))
+            : '';
+
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $status = '';
+        }
+
+        $page = isset($_GET['paged'])
+            ? max(1, absint($_GET['paged']))
+            : 1;
+
+        $per_page = 10;
+
+        $services = $repository->paginate(
+            $page,
+            $per_page,
+            $search,
+            $status
+        );
+
+        $total_services = $repository->count($search, $status);
+        $total_pages = (int) ceil($total_services / $per_page);
+
+        ?>
+        <div class="wrap">
+            <h1 class="wp-heading-inline">
+                <?php esc_html_e('Services', 'fieldflow'); ?>
+            </h1>
+
+            <a href="<?php echo esc_url(admin_url('admin.php?page=fieldflow-add-service')); ?>"
+            class="page-title-action">
+                <?php esc_html_e('Add New Service', 'fieldflow'); ?>
+            </a>
+
+            <hr class="wp-header-end">
+
+            <?php if (isset($_GET['service_created']) && '1' === $_GET['service_created']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <?php esc_html_e('Service created successfully.', 'fieldflow'); ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['service_updated']) && '1' === $_GET['service_updated']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <?php esc_html_e('Service updated successfully.', 'fieldflow'); ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['service_status_updated']) && '1' === $_GET['service_status_updated']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <?php esc_html_e('Service status updated successfully.', 'fieldflow'); ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <form method="get">
+                <input type="hidden" name="page" value="fieldflow-services">
+
+                <select name="service_status">
+                    <option value="">
+                        <?php esc_html_e('All Services', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="active" <?php selected($status, 'active'); ?>>
+                        <?php esc_html_e('Active', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="inactive" <?php selected($status, 'inactive'); ?>>
+                        <?php esc_html_e('Inactive', 'fieldflow'); ?>
+                    </option>
+                </select>
+
+                <p class="search-box">
+                    <label class="screen-reader-text" for="service-search-input">
+                        <?php esc_html_e('Search Services:', 'fieldflow'); ?>
+                    </label>
+
+                    <input
+                        type="search"
+                        id="service-search-input"
+                        name="service_search"
+                        value="<?php echo esc_attr($search); ?>"
+                    >
+
+                    <?php submit_button(
+                        __('Search Services', 'fieldflow'),
+                        'button',
+                        '',
+                        false
+                    ); ?>
+                </p>
+            </form>
+
+            <p>
+                <?php
+                printf(
+                    esc_html__('Total services: %d', 'fieldflow'),
+                    $total_services
+                );
+                ?>
+            </p>
+
+            <table class="widefat fixed striped">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e('Name', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Category', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Base Price', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Duration', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Status', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Actions', 'fieldflow'); ?></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (empty($services)) : ?>
+                        <tr>
+                            <td colspan="6">
+                                <?php esc_html_e('No services found.', 'fieldflow'); ?>
+                            </td>
+                        </tr>
+                    <?php else : ?>
+                        <?php foreach ($services as $service) : ?>
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <?php echo esc_html($service->name); ?>
+                                    </strong>
+                                </td>
+
+                                <td><?php echo esc_html($service->category); ?></td>
+
+                                <td>
+                                    <?php
+                                    echo esc_html(
+                                        number_format((float) $service->base_price, 2)
+                                    );
+                                    ?>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    printf(
+                                        esc_html__('%d minutes', 'fieldflow'),
+                                        (int) $service->estimated_duration
+                                    );
+                                    ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html(ucfirst($service->status)); ?>
+                                </td>
+
+                                <td>
+                                    <a href="<?php
+                                        echo esc_url(
+                                            admin_url(
+                                                'admin.php?page=fieldflow-edit-service&service_id=' .
+                                                absint($service->id)
+                                            )
+                                        );
+                                    ?>">
+                                        <?php esc_html_e('Edit', 'fieldflow'); ?>
+                                    </a>
+
+                                    |
+
+                                    <?php if ('active' === $service->status) : ?>
+                                        <a
+                                            href="<?php
+                                                echo esc_url(
+                                                    wp_nonce_url(
+                                                        admin_url(
+                                                            'admin-post.php?action=fieldflow_update_service_status' .
+                                                            '&service_id=' . absint($service->id) .
+                                                            '&status=inactive'
+                                                        ),
+                                                        'fieldflow_update_service_status_' . absint($service->id)
+                                                    )
+                                                );
+                                            ?>"
+                                            onclick="return confirm('<?php echo esc_js(__('Deactivate this service?', 'fieldflow')); ?>');"
+                                        >
+                                            <?php esc_html_e('Deactivate', 'fieldflow'); ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <a
+                                            href="<?php
+                                                echo esc_url(
+                                                    wp_nonce_url(
+                                                        admin_url(
+                                                            'admin-post.php?action=fieldflow_update_service_status' .
+                                                            '&service_id=' . absint($service->id) .
+                                                            '&status=active'
+                                                        ),
+                                                        'fieldflow_update_service_status_' . absint($service->id)
+                                                    )
+                                                );
+                                            ?>"
+                                            onclick="return confirm('<?php echo esc_js(__('Activate this service?', 'fieldflow')); ?>');"
+                                        >
+                                            <?php esc_html_e('Activate', 'fieldflow'); ?>
+                                        </a>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+
+            <?php if ($total_pages > 1) : ?>
+                <?php
+                echo wp_kses_post(
+                    paginate_links([
+                        'base' => add_query_arg(
+                            array_filter([
+                                'page' => 'fieldflow-services',
+                                'service_search' => $search,
+                                'service_status' => $status,
+                                'paged' => '%#%',
+                            ], static fn($value) => $value !== ''),
+                            admin_url('admin.php')
+                        ),
+                        'format' => '',
+                        'current' => $page,
+                        'total' => $total_pages,
+                    ])
+                );
+                ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+
+    public function renderAddCustomer(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to access this page.', 'fieldflow'));
+        }
+
+        echo '<div class="wrap">';
+        echo '<h1>Add Customer</h1>';
+
+        if (isset($_GET['fieldflow_error'])) {
+            $error = sanitize_text_field(
+                wp_unslash($_GET['fieldflow_error'])
+            );
+
+            echo '<div class="notice notice-error"><p>';
+            echo esc_html($error);
+            echo '</p></div>';
+        }
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+
+        wp_nonce_field('fieldflow_create_customer');
+
+        echo '<input type="hidden" name="action" value="fieldflow_create_customer">';
+
+        echo '<table class="form-table">';
+
+        echo '<tr>';
+        echo '<th><label for="customer_type">Customer Type</label></th>';
+        echo '<td>';
+        echo '<select name="customer_type" id="customer_type">';
+        echo '<option value="individual">Individual</option>';
+        echo '<option value="business">Business</option>';
+        echo '</select>';
+        echo '</td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th><label for="first_name">First Name</label></th>';
+        echo '<td><input type="text" name="first_name" id="first_name" class="regular-text" required></td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th><label for="last_name">Last Name</label></th>';
+        echo '<td><input type="text" name="last_name" id="last_name" class="regular-text"></td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th><label for="company_name">Company Name</label></th>';
+        echo '<td><input type="text" name="company_name" id="company_name" class="regular-text">';
+        echo '<p class="description">Required for business customers.</p></td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th><label for="email">Email</label></th>';
+        echo '<td><input type="email" name="email" id="email" class="regular-text"></td>';
+        echo '</tr>';
+
+        echo '<tr>';
+        echo '<th><label for="phone">Phone</label></th>';
+        echo '<td><input type="tel" name="phone" id="phone" class="regular-text"></td>';
+        echo '</tr>';
+
+        echo '</table>';
+
+        echo '<p class="description">Provide at least an email address or phone number.</p>';
+
+        submit_button('Save Customer');
+
+        echo '<a href="' . esc_url(
+            admin_url('admin.php?page=fieldflow-customers')
+        ) . '" class="button">Cancel</a>';
+
+        echo '</form>';
+        echo '</div>';
+    }
+
+    public function handleCreateCustomer(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to perform this action.', 'fieldflow'));
+        }
+
+        check_admin_referer('fieldflow_create_customer');
+
+        $data = [
+            'customer_type' => $this->getPostedValue('customer_type'),
+            'first_name' => $this->getPostedValue('first_name'),
+            'last_name' => $this->getPostedValue('last_name'),
+            'company_name' => $this->getPostedValue('company_name'),
+            'email' => $this->getPostedValue('email'),
+            'phone' => $this->getPostedValue('phone'),
+        ];
+
+        $repository = new CustomerRepository();
+        $service = new CustomerService($repository);
+
+        $result = $service->create($data);
+
+        if (is_wp_error($result)) {
+            $url = add_query_arg(
+                [
+                    'page' => 'fieldflow-add-customer',
+                    'fieldflow_error' => $result->get_error_message(),
+                ],
+                admin_url('admin.php')
+            );
+
+            wp_safe_redirect($url);
+            exit;
+        }
+
+        wp_safe_redirect(
+            admin_url('admin.php?page=fieldflow-customers&created=1')
+        );
+        exit;
+    }
+
+    private function getPostedValue(string $key): string
+    {
+        if (!isset($_POST[$key]) || !is_string($_POST[$key])) {
+            return '';
+        }
+
+        return wp_unslash($_POST[$key]);
+    }
+
+
+    public function enqueueAssets(string $hook_suffix): void
+    {
+        if (
+            !in_array(
+                $hook_suffix,
+                ['admin_page_fieldflow-add-customer'],
+                true
+            )
+        ) {
+            return;
+        }
+
+        wp_enqueue_script(
+            'fieldflow-customer-form',
+            FIELDFLOW_URL . 'assets/js/customer-form.js',
+            [],
+            FIELDFLOW_VERSION,
+            true
+        );
+    }
+
+
+    public function renderViewCustomer(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to access this page.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_GET['customer_id'])
+            ? absint($_GET['customer_id'])
+            : 0;
+
+        if ($customer_id <= 0) {
+            wp_die(esc_html__('Invalid customer ID.', 'fieldflow'));
+        }
+
+        $customer_repository = new CustomerRepository();
+        $customer = $customer_repository->find($customer_id);
+
+        if (!$customer) {
+            wp_die(esc_html__('Customer not found.', 'fieldflow'));
+        }
+
+        $name = $customer->customer_type === 'business'
+            ? $customer->company_name
+            : trim($customer->first_name . ' ' . $customer->last_name);
+
+        $address_repository = new CustomerAddressRepository();
+
+        $address_service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $addresses = $address_service->findByCustomerId($customer_id);
+
+        if (is_wp_error($addresses)) {
+            wp_die(esc_html($addresses->get_error_message()));
+        }
+
+        echo '<div class="wrap">';
+
+        echo '<h1>' . esc_html($name) . '</h1>';
+
+        // Success notices.
+        if (isset($_GET['address_created']) && $_GET['address_created'] === '1') {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Customer address created successfully.', 'fieldflow');
+            echo '</p></div>';
+        }
+
+        if (isset($_GET['address_updated']) && $_GET['address_updated'] === '1') {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Customer address updated successfully.', 'fieldflow');
+            echo '</p></div>';
+        }
+
+        if (
+            isset($_GET['address_default']) &&
+            sanitize_text_field(wp_unslash($_GET['address_default'])) === '1'
+        ) {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Default address updated successfully.', 'fieldflow');
+            echo
+            '</p></div>';
+        }
+
+        if (isset($_GET['address_deleted']) && $_GET['address_deleted'] === '1') {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Customer address deleted successfully.', 'fieldflow');
+            echo '</p></div>';
+        }
+
+        if (isset($_GET['customer_updated']) && $_GET['customer_updated'] === '1') {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Customer updated successfully.', 'fieldflow');
+            echo '</p></div>';
+        }
+
+        if (isset($_GET['status_updated']) && $_GET['status_updated'] === '1') {
+            echo '<div class="notice notice-success is-dismissible"><p>';
+            echo esc_html__('Customer status updated successfully.', 'fieldflow');
+            echo '</p></div>';
+        }
+
+        echo '<p><a href="' . esc_url(
+            admin_url('admin.php?page=fieldflow-customers')
+        ) . '" class="button">&larr; Back to Customers</a></p>';
+
+        $edit_customer_url = add_query_arg(
+            [
+                'page' => 'fieldflow-edit-customer',
+                'customer_id' => $customer_id,
+            ],
+            admin_url('admin.php')
+        );
+
+        echo '<p><a href="' . esc_url($edit_customer_url) . '" class="button button-primary">';
+        echo esc_html__('Edit Customer', 'fieldflow');
+        echo '</a></p>';
+
+
+        $status_action = $customer->status === 'active'
+            ? 'inactive'
+            : 'active';
+
+        $status_label = $customer->status === 'active'
+            ? __('Deactivate Customer', 'fieldflow')
+            : __('Activate Customer', 'fieldflow');
+
+        $confirmation_message = $customer->status === 'active'
+            ? __('Are you sure you want to deactivate this customer?', 'fieldflow')
+            : __('Are you sure you want to activate this customer?', 'fieldflow');
+
+        echo '<form method="POST" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block; margin-left:8px;">';
+
+        echo '<input type="hidden" name="action" value="fieldflow_update_customer_status">';
+
+        echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+
+        echo '<input type="hidden" name="status" value="' . esc_attr($status_action) . '">';
+
+        wp_nonce_field(
+            'fieldflow_update_customer_status_' . $customer_id
+        );
+
+        echo '<button type="submit" class="button" onclick="return confirm(\'' . esc_js($confirmation_message) . '\');">';
+
+        echo esc_html($status_label);
+
+        echo '</button>';
+
+        echo '</form>';
+
+
+        // Customer information.
+        echo '<h2>Customer Information</h2>';
+
+        echo '<table class="form-table">';
+
+        $fields = [
+            'Customer ID' => $customer->id,
+            'Customer Type' => ucfirst($customer->customer_type),
+            'First Name' => $customer->first_name ?: '—',
+            'Last Name' => $customer->last_name ?: '—',
+            'Company Name' => $customer->company_name ?: '—',
+            'Email' => $customer->email ?: '—',
+            'Phone' => $customer->phone ?: '—',
+            'Status' => ucfirst($customer->status),
+            'Created At' => $customer->created_at,
+            'Updated At' => $customer->updated_at,
+        ];
+
+        foreach ($fields as $label => $value) {
+            echo '<tr>';
+            echo '<th>' . esc_html($label) . '</th>';
+            echo '<td>' . esc_html((string) $value) . '</td>';
+            echo '</tr>';
+        }
+
+        echo '</table>';
+
+        // Customer addresses.
+        echo '<h2>Addresses</h2>';
+
+        $add_address_url = add_query_arg(
+            [
+                'page' => 'fieldflow-add-customer-address',
+                'customer_id' => $customer_id,
+            ],
+            admin_url('admin.php')
+        );
+
+        echo '<p><a href="' . esc_url($add_address_url) . '" class="button button-primary">';
+        echo esc_html__('Add Address', 'fieldflow');
+        echo '</a></p>';
+
+        if (empty($addresses)) {
+            echo '<p>' . esc_html__(
+                'No addresses have been added for this customer yet.',
+                'fieldflow'
+            ) . '</p>';
+        } else {
+            echo '<table class="widefat striped">';
+
+            echo '<thead><tr>';
+            echo '<th>Label</th>';
+            echo '<th>Address</th>';
+            echo '<th>City</th>';
+            echo '<th>State</th>';
+            echo '<th>Postal Code</th>';
+            echo '<th>Country</th>';
+            echo '<th>Default</th>';
+            echo '<th>Actions</th>';
+            echo '</tr></thead>';
+
+            echo '<tbody>';
+
+            foreach ($addresses as $address) {
+                echo '<tr>';
+
+                echo '<td>' . esc_html($address->label) . '</td>';
+
+                $full_address = $address->address_line_1;
+
+                if (!empty($address->address_line_2)) {
+                    $full_address .= ', ' . $address->address_line_2;
+                }
+
+                echo '<td>' . esc_html($full_address) . '</td>';
+                echo '<td>' . esc_html($address->city) . '</td>';
+                echo '<td>' . esc_html($address->state ?: '—') . '</td>';
+                echo '<td>' . esc_html($address->postal_code ?: '—') . '</td>';
+                echo '<td>' . esc_html($address->country_code) . '</td>';
+
+                // Default column.
+                echo '<td>';
+
+                if ((int) $address->is_default === 1) {
+                    echo '<strong>Default</strong>';
+                } else {
+                    echo '—';
+                }
+
+                echo '</td>';
+
+                // Actions column.
+                echo '<td>';
+
+                $edit_url = add_query_arg(
+                    [
+                        'page' => 'fieldflow-edit-customer-address',
+                        'customer_id' => $customer_id,
+                        'address_id' => $address->id,
+                    ],
+                    admin_url('admin.php')
+                );
+
+                echo '<a href="' . esc_url($edit_url) . '">Edit</a>';
+                echo ' | ';
+
+                echo '<form method="POST" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;">';
+
+                echo '<input type="hidden" name="action" value="fieldflow_delete_customer_address">';
+
+                echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+
+                echo '<input type="hidden" name="address_id" value="' . esc_attr($address->id) . '">';
+
+                wp_nonce_field(
+                    'fieldflow_delete_customer_address_' . $address->id
+                );
+
+                echo '<button type="submit" class="button button-small" onclick="return confirm(\'Are you sure you want to delete this address?\');">';
+
+                echo esc_html__('Delete', 'fieldflow');
+
+                echo '</button>';
+
+                echo '</form>';
+
+                if ((int) $address->is_default !== 1) {
+                    echo ' | ';
+
+                    echo '<form method="POST" action="' . esc_url(admin_url('admin-post.php')) . '" style="display:inline-block;">';
+
+                    echo '<input type="hidden" name="action" value="fieldflow_set_default_customer_address">';
+
+                    echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+
+                    echo '<input type="hidden" name="address_id" value="' . esc_attr($address->id) . '">';
+
+                    wp_nonce_field(
+                        'fieldflow_set_default_customer_address_' . $address->id
+                    );
+
+                    echo '<button type="submit" class="button button-small">';
+                    echo esc_html__('Set as Default', 'fieldflow');
+                    echo '</button>';
+
+                    echo '</form>';
+                }
+
+                echo '</td>';
+
+                echo '</tr>';
+            }
+
+            echo '</tbody>';
+            echo '</table>';
+        }
+
+        echo '</div>';
+    }
+
+
+    public function renderAddCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to access this page.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_GET['customer_id'])
+            ? absint($_GET['customer_id'])
+            : 0;
+
+        $customer_repository = new CustomerRepository();
+        $customer = $customer_repository->find($customer_id);
+
+        if (!$customer) {
+            wp_die(esc_html__('Customer not found.', 'fieldflow'));
+        }
+
+        $customer_name = $customer->customer_type === 'business'
+            ? $customer->company_name
+            : trim($customer->first_name . ' ' . $customer->last_name);
+
+        echo '<div class="wrap">';
+
+        echo '<h1>Add Address</h1>';
+
+        echo '<p>Customer: <strong>' . esc_html($customer_name) . '</strong></p>';
+
+        if (isset($_GET['fieldflow_error'])) {
+            echo '<div class="notice notice-error"><p>';
+            echo esc_html(
+                sanitize_text_field(wp_unslash($_GET['fieldflow_error']))
+            );
+            echo '</p></div>';
+        }
+
+        echo '<form method="post" action="' .
+            esc_url(admin_url('admin-post.php')) . '">';
+
+        wp_nonce_field('fieldflow_create_customer_address');
+
+        echo '<input type="hidden" name="action" value="fieldflow_create_customer_address">';
+        echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+
+        echo '<table class="form-table">';
+
+        $fields = [
+            'label' => ['Address Label', 'text', 'Home'],
+            'address_line_1' => ['Address Line 1', 'text', 'Street address'],
+            'address_line_2' => ['Address Line 2', 'text', 'Apartment, suite, etc.'],
+            'city' => ['City', 'text', 'City'],
+            'state' => ['State / Province', 'text', 'State'],
+            'postal_code' => ['Postal Code', 'text', 'Postal code'],
+            'country_code' => ['Country Code', 'text', 'PK'],
+        ];
+
+        foreach ($fields as $key => [$label, $type, $placeholder]) {
+            $required = in_array(
+                $key,
+                ['label', 'address_line_1', 'city', 'country_code'],
+                true
+            );
+
+            echo '<tr>';
+            echo '<th><label for="' . esc_attr($key) . '">' .
+                esc_html($label) . '</label></th>';
+            echo '<td><input
+                type="' . esc_attr($type) . '"
+                name="' . esc_attr($key) . '"
+                id="' . esc_attr($key) . '"
+                class="regular-text"
+                placeholder="' . esc_attr($placeholder) . '"
+                ' . ($required ? 'required' : '') . '
+            ></td>';
+            echo '</tr>';
+        }
+
+        echo '<tr>';
+        echo '<th>Default Address</th>';
+        echo '<td><label>';
+        echo '<input type="checkbox" name="is_default" value="1">';
+        echo ' Set as default address';
+        echo '</label></td>';
+        echo '</tr>';
+
+        echo '</table>';
+
+        submit_button('Save Address');
+
+        echo '<a href="' . esc_url(
+            admin_url('admin.php?page=fieldflow-view-customer&customer_id=' . $customer_id)
+        ) . '" class="button">Cancel</a>';
+
+        echo '</form>';
+        echo '</div>';
+    }
+
+    public function renderEditCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to access this page.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_GET['customer_id'])
+            ? absint($_GET['customer_id'])
+            : 0;
+
+        $address_id = isset($_GET['address_id'])
+            ? absint($_GET['address_id'])
+            : 0;
+
+        $customer_repository = new CustomerRepository();
+        $address_repository = new CustomerAddressRepository();
+
+        $customer = $customer_repository->find($customer_id);
+
+        if (!$customer) {
+            wp_die(esc_html__('Customer not found.', 'fieldflow'));
+        }
+
+        $service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $address = $service->find($address_id);
+
+        if (
+            !$address ||
+            (int) $address->customer_id !== $customer_id
+        ) {
+            wp_die(esc_html__('Address not found for this customer.', 'fieldflow'));
+        }
+
+        echo '<div class="wrap">';
+        echo '<h1>Edit Customer Address</h1>';
+
+        if (isset($_GET['fieldflow_error'])) {
+            echo '<div class="notice notice-error"><p>';
+            echo esc_html(
+                sanitize_text_field(wp_unslash($_GET['fieldflow_error']))
+            );
+            echo '</p></div>';
+        }
+
+        echo '<form method="post" action="' .
+            esc_url(admin_url('admin-post.php')) . '">';
+
+        wp_nonce_field('fieldflow_update_customer_address');
+
+        echo '<input type="hidden" name="action" value="fieldflow_update_customer_address">';
+        echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+        echo '<input type="hidden" name="address_id" value="' . esc_attr($address_id) . '">';
+
+        echo '<table class="form-table">';
+
+        $fields = [
+            'label' => ['Address Label', 'text'],
+            'address_line_1' => ['Address Line 1', 'text'],
+            'address_line_2' => ['Address Line 2', 'text'],
+            'city' => ['City', 'text'],
+            'state' => ['State / Province', 'text'],
+            'postal_code' => ['Postal Code', 'text'],
+            'country_code' => ['Country Code', 'text'],
+        ];
+
+        foreach ($fields as $key => [$label, $type]) {
+            $required = in_array(
+                $key,
+                ['label', 'address_line_1', 'city', 'country_code'],
+                true
+            );
+
+            echo '<tr>';
+            echo '<th><label for="' . esc_attr($key) . '">' .
+                esc_html($label) . '</label></th>';
+
+            echo '<td><input
+                type="' . esc_attr($type) . '"
+                name="' . esc_attr($key) . '"
+                id="' . esc_attr($key) . '"
+                class="regular-text"
+                value="' . esc_attr($address->$key ?? '') . '"
+                ' . ($required ? 'required' : '') . '
+            ></td>';
+
+            echo '</tr>';
+        }
+
+        echo '</table>';
+
+        submit_button('Update Address');
+
+        echo '<a href="' . esc_url(
+            admin_url(
+                'admin.php?page=fieldflow-view-customer&customer_id=' . $customer_id
+            )
+        ) . '" class="button">Cancel</a>';
+
+        echo '</form>';
+        echo '</div>';
+    }
+
+    public function handleUpdateCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        check_admin_referer('fieldflow_update_customer_address');
+
+        $customer_id = isset($_POST['customer_id'])
+            ? absint($_POST['customer_id'])
+            : 0;
+
+        $address_id = isset($_POST['address_id'])
+            ? absint($_POST['address_id'])
+            : 0;
+
+        $data = [
+            'label' => $this->getPostedValue('label'),
+            'address_line_1' => $this->getPostedValue('address_line_1'),
+            'address_line_2' => $this->getPostedValue('address_line_2'),
+            'city' => $this->getPostedValue('city'),
+            'state' => $this->getPostedValue('state'),
+            'postal_code' => $this->getPostedValue('postal_code'),
+            'country_code' => $this->getPostedValue('country_code'),
+        ];
+
+        $customer_repository = new CustomerRepository();
+        $address_repository = new CustomerAddressRepository();
+
+        $service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $result = $service->update(
+            $customer_id,
+            $address_id,
+            $data
+        );
+
+        if (is_wp_error($result)) {
+            $url = add_query_arg(
+                [
+                    'page' => 'fieldflow-edit-customer-address',
+                    'customer_id' => $customer_id,
+                    'address_id' => $address_id,
+                    'fieldflow_error' => $result->get_error_message(),
+                ],
+                admin_url('admin.php')
+            );
+
+            wp_safe_redirect($url);
+            exit;
+        }
+
+        wp_safe_redirect(
+            admin_url(
+                'admin.php?page=fieldflow-view-customer&customer_id='
+                . $customer_id
+                . '&address_updated=1'
+            )
+        );
+
+        exit;
+    }
+
+    public function handleCreateCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        check_admin_referer('fieldflow_create_customer_address');
+
+        $customer_id = isset($_POST['customer_id'])
+            ? absint($_POST['customer_id'])
+            : 0;
+
+        $data = [
+            'customer_id' => $customer_id,
+            'label' => $this->getPostedValue('label'),
+            'address_line_1' => $this->getPostedValue('address_line_1'),
+            'address_line_2' => $this->getPostedValue('address_line_2'),
+            'city' => $this->getPostedValue('city'),
+            'state' => $this->getPostedValue('state'),
+            'postal_code' => $this->getPostedValue('postal_code'),
+            'country_code' => $this->getPostedValue('country_code'),
+            'is_default' => isset($_POST['is_default'])
+                ? 1
+                : 0,
+        ];
+
+        $customer_repository = new CustomerRepository();
+
+        $address_repository = new CustomerAddressRepository();
+
+        $service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $result = $service->create($data);
+
+        if (is_wp_error($result)) {
+            $url = add_query_arg(
+                [
+                    'page' => 'fieldflow-add-customer-address',
+                    'customer_id' => $customer_id,
+                    'fieldflow_error' => $result->get_error_message(),
+                ],
+                admin_url('admin.php')
+            );
+
+            wp_safe_redirect($url);
+            exit;
+        }
+
+        wp_safe_redirect(
+            admin_url(
+                'admin.php?page=fieldflow-view-customer&customer_id='
+                . $customer_id
+                . '&address_created=1'
+            )
+        );
+
+        exit;
+    }
+
+
+
+    public function handleSetDefaultCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You are not allowed to perform this action.');
+        }
+
+        $customer_id = absint($_POST['customer_id'] ?? 0);
+        $address_id = absint($_POST['address_id'] ?? 0);
+
+        check_admin_referer(
+            'fieldflow_set_default_customer_address_' . $address_id
+        );
+
+        $customer_repository = new CustomerRepository();
+        $address_repository = new CustomerAddressRepository();
+
+        $service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $result = $service->setDefault($customer_id, $address_id);
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-view-customer',
+                    'customer_id' => $customer_id,
+                    'address_default' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+
+    public function handleDeleteCustomerAddress(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_POST['customer_id'])
+            ? absint($_POST['customer_id'])
+            : 0;
+
+        $address_id = isset($_POST['address_id'])
+            ? absint($_POST['address_id'])
+            : 0;
+
+        if ($customer_id <= 0 || $address_id <= 0) {
+            wp_die(esc_html__('Invalid customer or address ID.', 'fieldflow'));
+        }
+
+        check_admin_referer(
+            'fieldflow_delete_customer_address_' . $address_id
+        );
+
+        $customer_repository = new CustomerRepository();
+        $address_repository = new CustomerAddressRepository();
+
+        $address_service = new CustomerAddressService(
+            $address_repository,
+            $customer_repository
+        );
+
+        $result = $address_service->delete($customer_id, $address_id);
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        $redirect_url = add_query_arg(
+            [
+                'page' => 'fieldflow-view-customer',
+                'customer_id' => $customer_id,
+                'address_deleted' => '1',
+            ],
+            admin_url('admin.php')
+        );
+
+        wp_safe_redirect($redirect_url);
+        exit;
+    }
+
+
+    public function renderEditCustomer(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to access this page.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_GET['customer_id'])
+            ? absint($_GET['customer_id'])
+            : 0;
+
+        if ($customer_id <= 0) {
+            wp_die(esc_html__('Invalid customer ID.', 'fieldflow'));
+        }
+
+        $repository = new CustomerRepository();
+        $customer = $repository->find($customer_id);
+
+        if (!$customer) {
+            wp_die(esc_html__('Customer not found.', 'fieldflow'));
+        }
+
+        $back_url = add_query_arg(
+            [
+                'page' => 'fieldflow-view-customer',
+                'customer_id' => $customer_id,
+            ],
+            admin_url('admin.php')
+        );
+
+        echo '<div class="wrap">';
+
+        echo '<h1>' . esc_html__('Edit Customer', 'fieldflow') . '</h1>';
+
+        echo '<p><a href="' . esc_url($back_url) . '" class="button">';
+        echo esc_html__('Back to Customer Details', 'fieldflow');
+        echo '</a></p>';
+
+        echo '<form method="POST" action="' . esc_url(admin_url('admin-post.php')) . '">';
+
+        echo '<input type="hidden" name="action" value="fieldflow_update_customer">';
+
+        echo '<input type="hidden" name="customer_id" value="' . esc_attr($customer_id) . '">';
+
+        wp_nonce_field('fieldflow_update_customer_' . $customer_id);
+
+        echo '<table class="form-table">';
+
+        // Customer type.
+        echo '<tr>';
+        echo '<th><label for="customer_type">Customer Type</label></th>';
+        echo '<td>';
+        echo '<select name="customer_type" id="customer_type" required>';
+
+        echo '<option value="individual" ' . selected(
+            $customer->customer_type,
+            'individual',
+            false
+        ) . '>Individual</option>';
+
+        echo '<option value="business" ' . selected(
+            $customer->customer_type,
+            'business',
+            false
+        ) . '>Business</option>';
+
+        echo '</select>';
+        echo '</td>';
+        echo '</tr>';
+
+        // First name.
+        echo '<tr>';
+        echo '<th><label for="first_name">First Name</label></th>';
+        echo '<td><input type="text" name="first_name" id="first_name" class="regular-text" required value="' . esc_attr($customer->first_name) . '"></td>';
+        echo '</tr>';
+
+        // Last name.
+        echo '<tr>';
+        echo '<th><label for="last_name">Last Name</label></th>';
+        echo '<td><input type="text" name="last_name" id="last_name" class="regular-text" value="' . esc_attr($customer->last_name) . '"></td>';
+        echo '</tr>';
+
+        // Company name.
+        echo '<tr>';
+        echo '<th><label for="company_name">Company Name</label></th>';
+        echo '<td><input type="text" name="company_name" id="company_name" class="regular-text" value="' . esc_attr($customer->company_name ?? '') . '"></td>';
+        echo '</tr>';
+
+        // Email.
+        echo '<tr>';
+        echo '<th><label for="email">Email</label></th>';
+        echo '<td><input type="email" name="email" id="email" class="regular-text" value="' . esc_attr($customer->email ?? '') . '"></td>';
+        echo '</tr>';
+
+        // Phone.
+        echo '<tr>';
+        echo '<th><label for="phone">Phone</label></th>';
+        echo '<td><input type="text" name="phone" id="phone" class="regular-text" value="' . esc_attr($customer->phone ?? '') . '"></td>';
+        echo '</tr>';
+
+        echo '</table>';
+
+        submit_button(
+            __('Update Customer', 'fieldflow')
+        );
+
+        echo '</form>';
+
+        echo '</div>';
+    }
+
+
+    public function handleUpdateCustomer(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_POST['customer_id'])
+            ? absint($_POST['customer_id'])
+            : 0;
+
+        if ($customer_id <= 0) {
+            wp_die(esc_html__('Invalid customer ID.', 'fieldflow'));
+        }
+
+        check_admin_referer(
+            'fieldflow_update_customer_' . $customer_id
+        );
+
+        $customer_repository = new CustomerRepository();
+        $customer_service = new CustomerService($customer_repository);
+
+        $result = $customer_service->update(
+            $customer_id,
+            [
+                'customer_type' => $_POST['customer_type'] ?? '',
+                'first_name'    => $_POST['first_name'] ?? '',
+                'last_name'     => $_POST['last_name'] ?? '',
+                'company_name'  => $_POST['company_name'] ?? '',
+                'email'         => $_POST['email'] ?? '',
+                'phone'         => $_POST['phone'] ?? '',
+            ]
+        );
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        $redirect_url = add_query_arg(
+            [
+                'page' => 'fieldflow-view-customer',
+                'customer_id' => $customer_id,
+                'customer_updated' => '1',
+            ],
+            admin_url('admin.php')
+        );
+
+        wp_safe_redirect($redirect_url);
+        exit;
+    }
+
+
+    public function handleUpdateCustomerStatus(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        $customer_id = isset($_POST['customer_id'])
+            ? absint($_POST['customer_id'])
+            : 0;
+
+        $status = isset($_POST['status'])
+            ? sanitize_key(wp_unslash($_POST['status']))
+            : '';
+
+        if ($customer_id <= 0) {
+            wp_die(esc_html__('Invalid customer ID.', 'fieldflow'));
+        }
+
+        check_admin_referer(
+            'fieldflow_update_customer_status_' . $customer_id
+        );
+
+        $customer_repository = new CustomerRepository();
+        $customer_service = new CustomerService($customer_repository);
+
+        $result = $customer_service->updateStatus(
+            $customer_id,
+            $status
+        );
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        $redirect_url = add_query_arg(
+            [
+                'page' => 'fieldflow-view-customer',
+                'customer_id' => $customer_id,
+                'status_updated' => '1',
+            ],
+            admin_url('admin.php')
+        );
+
+        wp_safe_redirect($redirect_url);
+        exit;
+    }
+
+    public function handleCreateService(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to perform this action.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        check_admin_referer('fieldflow_create_service');
+
+        $repository = new ServiceRepository();
+        $service = new ServiceService($repository);
+
+        $result = $service->create([
+            'name' => isset($_POST['name'])
+                ? sanitize_text_field(wp_unslash($_POST['name']))
+                : '',
+            'description' => isset($_POST['description'])
+                ? sanitize_textarea_field(wp_unslash($_POST['description']))
+                : '',
+            'category' => isset($_POST['category'])
+                ? sanitize_text_field(wp_unslash($_POST['category']))
+                : '',
+            'base_price' => isset($_POST['base_price'])
+                ? sanitize_text_field(wp_unslash($_POST['base_price']))
+                : '',
+            'estimated_duration' => isset($_POST['estimated_duration'])
+                ? absint($_POST['estimated_duration'])
+                : 0,
+        ]);
+
+        if (is_wp_error($result)) {
+            wp_die(
+                esc_html($result->get_error_message()),
+                esc_html__('Unable to create service', 'fieldflow'),
+                ['response' => 400]
+            );
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-services',
+                    'service_created' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+    public function handleUpdateService(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to perform this action.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $service_id = isset($_POST['service_id'])
+            ? absint($_POST['service_id'])
+            : 0;
+
+        if (!$service_id) {
+            wp_die(
+                esc_html__('Invalid service ID.', 'fieldflow'),
+                '',
+                ['response' => 400]
+            );
+        }
+
+        check_admin_referer('fieldflow_update_service_' . $service_id);
+
+        $repository = new ServiceRepository();
+        $service = new ServiceService($repository);
+
+        $result = $service->update($service_id, [
+            'name' => isset($_POST['name'])
+                ? sanitize_text_field(wp_unslash($_POST['name']))
+                : '',
+            'description' => isset($_POST['description'])
+                ? sanitize_textarea_field(wp_unslash($_POST['description']))
+                : '',
+            'category' => isset($_POST['category'])
+                ? sanitize_text_field(wp_unslash($_POST['category']))
+                : '',
+            'base_price' => isset($_POST['base_price'])
+                ? sanitize_text_field(wp_unslash($_POST['base_price']))
+                : '',
+            'estimated_duration' => isset($_POST['estimated_duration'])
+                ? absint($_POST['estimated_duration'])
+                : 0,
+        ]);
+
+        if (is_wp_error($result)) {
+            wp_die(
+                esc_html($result->get_error_message()),
+                esc_html__('Unable to update service', 'fieldflow'),
+                ['response' => 400]
+            );
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-services',
+                    'service_updated' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+    public function handleUpdateServiceStatus(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to perform this action.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $service_id = isset($_GET['service_id'])
+            ? absint($_GET['service_id'])
+            : 0;
+
+        $status = isset($_GET['status'])
+            ? sanitize_key(wp_unslash($_GET['status']))
+            : '';
+
+        if (!$service_id) {
+            wp_die(
+                esc_html__('Invalid service ID.', 'fieldflow'),
+                '',
+                ['response' => 400]
+            );
+        }
+
+        check_admin_referer(
+            'fieldflow_update_service_status_' . $service_id
+        );
+
+        $repository = new ServiceRepository();
+        $service = new ServiceService($repository);
+
+        $result = $service->updateStatus($service_id, $status);
+
+        if (is_wp_error($result)) {
+            wp_die(
+                esc_html($result->get_error_message()),
+                esc_html__('Unable to update service status', 'fieldflow'),
+                ['response' => 400]
+            );
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-services',
+                    'service_status_updated' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+
+}
