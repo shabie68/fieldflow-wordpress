@@ -125,6 +125,15 @@ final class AdminMenu
             'fieldflow-view-booking',
             [$this, 'renderViewBooking']
         );
+
+        add_submenu_page(
+            null,
+            'Add Booking',
+            'Add Booking',
+            'manage_options',
+            'fieldflow-add-booking',
+            [$this, 'renderAddBooking']
+        );
     }
 
     public function renderDashboard(): void
@@ -583,6 +592,23 @@ final class AdminMenu
         ?>
         <div class="wrap">
             <h1 class="wp-heading-inline">Bookings</h1>
+            <?php if (isset($_GET['booking_created']) && $_GET['booking_created'] === '1') : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <?php esc_html_e(
+                            'Booking created successfully.',
+                            'fieldflow'
+                        ); ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <a
+                href="<?php echo esc_url(admin_url('admin.php?page=fieldflow-add-booking')); ?>"
+                class="page-title-action"
+            >
+                Add New Booking
+            </a>
 
             <hr class="wp-header-end">
 
@@ -896,6 +922,343 @@ final class AdminMenu
         }
 
         echo '</div>';
+    }
+
+    public function renderAddBooking(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $customer_repository = new CustomerRepository();
+        $service_repository = new ServiceRepository();
+
+        $customers = array_filter(
+            $customer_repository->all(),
+            fn($customer) => $customer->status === 'active'
+        );
+
+        $services = array_filter(
+            $service_repository->all(),
+            fn($service) => $service->status === 'active'
+        );
+
+        $address_repository = new CustomerAddressRepository();
+
+        $addresses_by_customer = [];
+
+        foreach ($customers as $customer) {
+            $customer_addresses = $address_repository->findByCustomerId(
+                (int) $customer->id
+            );
+
+            $addresses_by_customer[$customer->id] = array_map(
+                static function ($address) {
+                    return [
+                        'id' => (int) $address->id,
+                        'label' => $address->label,
+                        'address_line_1' => $address->address_line_1,
+                        'city' => $address->city,
+                    ];
+                },
+                $customer_addresses
+            );
+        }
+
+        wp_add_inline_script(
+            'fieldflow-booking-form',
+            'window.fieldFlowBookingAddresses = ' .
+                wp_json_encode($addresses_by_customer) . ';',
+            'before'
+        );
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Add New Booking', 'fieldflow'); ?></h1>
+
+            <?php if (empty($customers)) : ?>
+                <div class="notice notice-warning">
+                    <p>
+                        <?php esc_html_e(
+                            'No active customers are available. Please create an active customer first.',
+                            'fieldflow'
+                        ); ?>
+                    </p>
+                </div>
+            <?php elseif (empty($services)) : ?>
+                <div class="notice notice-warning">
+                    <p>
+                        <?php esc_html_e(
+                            'No active services are available. Please create an active service first.',
+                            'fieldflow'
+                        ); ?>
+                    </p>
+                </div>
+            <?php else : ?>
+
+                <form
+                    method="post"
+                    action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                >
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="fieldflow_create_booking"
+                    >
+
+                    <?php wp_nonce_field('fieldflow_create_booking'); ?>
+
+                    <table class="form-table">
+
+                        <tr>
+                            <th scope="row">
+                                <label for="customer_id">
+                                    <?php esc_html_e('Customer', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <select
+                                    name="customer_id"
+                                    id="customer_id"
+                                    class="regular-text"
+                                    required
+                                >
+                                    <option value="">
+                                        <?php esc_html_e(
+                                            'Select Customer',
+                                            'fieldflow'
+                                        ); ?>
+                                    </option>
+
+                                    <?php foreach ($customers as $customer) : ?>
+                                        <option value="<?php echo esc_attr($customer->id); ?>">
+                                            <?php
+                                            $customer_name = $customer->customer_type === 'business'
+                                                ? $customer->company_name
+                                                : trim(
+                                                    $customer->first_name . ' ' .
+                                                    $customer->last_name
+                                                );
+
+                                            echo esc_html($customer_name);
+                                            ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="service_id">
+                                    <?php esc_html_e('Service', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <select
+                                    name="service_id"
+                                    id="service_id"
+                                    class="regular-text"
+                                    required
+                                >
+                                    <option value="">
+                                        <?php esc_html_e(
+                                            'Select Service',
+                                            'fieldflow'
+                                        ); ?>
+                                    </option>
+
+                                    <?php foreach ($services as $service) : ?>
+                                        <option value="<?php echo esc_attr($service->id); ?>">
+                                            <?php
+                                            echo esc_html(
+                                                $service->name . ' - PKR ' .
+                                                number_format(
+                                                    (float) $service->base_price,
+                                                    2
+                                                )
+                                            );
+                                            ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="customer_address_id">
+                                    <?php esc_html_e('Customer Address', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <select
+                                    name="customer_address_id"
+                                    id="customer_address_id"
+                                    class="regular-text"
+                                    required
+                                    disabled
+                                >
+                                    <option value="">
+                                        <?php esc_html_e(
+                                            'Select a customer first',
+                                            'fieldflow'
+                                        ); ?>
+                                    </option>
+                                </select>
+
+                                <p class="description">
+                                    <?php esc_html_e(
+                                        'Select a customer to load their addresses.',
+                                        'fieldflow'
+                                    ); ?>
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="requested_date">
+                                    <?php esc_html_e('Requested Date', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <input
+                                    type="date"
+                                    name="requested_date"
+                                    id="requested_date"
+                                    min="<?php echo esc_attr(current_time('Y-m-d')); ?>"
+                                    value="<?php echo esc_attr(current_time('Y-m-d')); ?>"
+                                    required
+                                >
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="requested_time">
+                                    <?php esc_html_e('Requested Time', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <input
+                                    type="time"
+                                    name="requested_time"
+                                    id="requested_time"
+                                >
+
+                                <p class="description">
+                                    <?php esc_html_e(
+                                        'Optional.',
+                                        'fieldflow'
+                                    ); ?>
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                <label for="customer_notes">
+                                    <?php esc_html_e('Customer Notes', 'fieldflow'); ?>
+                                </label>
+                            </th>
+
+                            <td>
+                                <textarea
+                                    name="customer_notes"
+                                    id="customer_notes"
+                                    class="large-text"
+                                    rows="5"
+                                ></textarea>
+                            </td>
+                        </tr>
+
+                    </table>
+
+                    <?php submit_button(__('Create Booking', 'fieldflow')); ?>
+
+                </form>
+
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    public function handleCreateBooking(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to perform this action.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        check_admin_referer('fieldflow_create_booking');
+
+        $booking_service = new BookingService(
+            new BookingRepository(),
+            new CustomerRepository(),
+            new CustomerAddressRepository(),
+            new ServiceRepository()
+        );
+
+        $result = $booking_service->create([
+            'customer_id' => isset($_POST['customer_id'])
+                ? absint($_POST['customer_id'])
+                : 0,
+
+            'service_id' => isset($_POST['service_id'])
+                ? absint($_POST['service_id'])
+                : 0,
+
+            'customer_address_id' => isset($_POST['customer_address_id'])
+                ? absint($_POST['customer_address_id'])
+                : 0,
+
+            'requested_date' => isset($_POST['requested_date'])
+                ? sanitize_text_field(wp_unslash($_POST['requested_date']))
+                : '',
+
+            'requested_time' => isset($_POST['requested_time'])
+                ? sanitize_text_field(wp_unslash($_POST['requested_time']))
+                : '',
+
+            'customer_notes' => isset($_POST['customer_notes'])
+                ? sanitize_textarea_field(wp_unslash($_POST['customer_notes']))
+                : '',
+        ]);
+
+        if (is_wp_error($result)) {
+            wp_die(
+                esc_html($result->get_error_message()),
+                esc_html__('Unable to create booking', 'fieldflow'),
+                ['response' => 400]
+            );
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-bookings',
+                    'booking_created' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
     }
 
 
@@ -1345,20 +1708,35 @@ final class AdminMenu
         if (
             !in_array(
                 $hook_suffix,
-                ['admin_page_fieldflow-add-customer'],
+                [
+                    'admin_page_fieldflow-add-customer',
+                    'admin_page_fieldflow-add-booking',
+                ],
                 true
             )
         ) {
             return;
         }
 
-        wp_enqueue_script(
-            'fieldflow-customer-form',
-            FIELDFLOW_URL . 'assets/js/customer-form.js',
-            [],
-            FIELDFLOW_VERSION,
-            true
-        );
+        if ($hook_suffix === 'admin_page_fieldflow-add-customer') {
+            wp_enqueue_script(
+                'fieldflow-customer-form',
+                FIELDFLOW_URL . 'assets/js/customer-form.js',
+                [],
+                FIELDFLOW_VERSION,
+                true
+            );
+        }
+
+        if ($hook_suffix === 'admin_page_fieldflow-add-booking') {
+            wp_enqueue_script(
+                'fieldflow-booking-form',
+                FIELDFLOW_URL . 'assets/js/booking-form.js',
+                [],
+                FIELDFLOW_VERSION,
+                true
+            );
+        }
     }
 
 

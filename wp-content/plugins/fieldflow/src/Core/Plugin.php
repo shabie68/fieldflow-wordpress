@@ -97,5 +97,7 @@ final class Plugin
             'admin_post_fieldflow_update_booking_status',
             [$admin_menu, 'handleUpdateBookingStatus']
         );
+
+        add_action('admin_post_fieldflow_create_booking', [$admin_menu, 'handleCreateBooking']);
     }
 }
