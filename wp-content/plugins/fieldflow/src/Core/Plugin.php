@@ -84,6 +84,21 @@ final class Plugin
         );
 
         add_action(
+            'admin_post_fieldflow_create_technician',
+            [$admin_menu, 'handleCreateTechnician']
+        );
+
+        add_action(
+            'admin_post_fieldflow_update_technician',
+            [$admin_menu, 'handleUpdateTechnician']
+        );
+
+        add_action(
+            'admin_post_fieldflow_update_technician_status',
+            [$admin_menu, 'handleUpdateTechnicianStatus']
+        );
+
+        add_action(
             'admin_post_fieldflow_update_service',
             [$admin_menu, 'handleUpdateService']
         );
@@ -96,6 +111,11 @@ final class Plugin
         add_action(
             'admin_post_fieldflow_update_booking_status',
             [$admin_menu, 'handleUpdateBookingStatus']
+        );
+
+        add_action(
+            'admin_post_fieldflow_assign_booking_technician',
+            [$admin_menu, 'handleAssignBookingTechnician']
         );
 
         add_action('admin_post_fieldflow_create_booking', [$admin_menu, 'handleCreateBooking']);

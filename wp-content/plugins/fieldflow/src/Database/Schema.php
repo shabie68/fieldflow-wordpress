@@ -6,7 +6,7 @@ defined('ABSPATH') || exit;
 
 final class Schema
 {
-    private const DB_VERSION = '1.0.4';
+    private const DB_VERSION = '1.0.6';
 
     /**
      * Install or update the FieldFlow database schema.
@@ -23,6 +23,8 @@ final class Schema
         $addresses_table = $wpdb->prefix . 'customer_addresses';
         $services_table = $wpdb->prefix . 'services';
         $bookings_table = $wpdb->prefix . 'bookings';
+        $technicians_table = $wpdb->prefix . 'technicians';
+        $assignments_table = $wpdb->prefix . 'booking_assignments';
 
         // Customers table.
         $customers_sql = "CREATE TABLE {$customers_table} (
@@ -80,6 +82,24 @@ final class Schema
             KEY status (status)
         ) {$charset_collate};";
 
+        // Technicians table.
+        $technicians_sql = "CREATE TABLE {$technicians_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            user_id bigint(20) unsigned DEFAULT NULL,
+            first_name varchar(100) NOT NULL,
+            last_name varchar(100) NOT NULL DEFAULT '',
+            email varchar(190) DEFAULT NULL,
+            phone varchar(30) DEFAULT NULL,
+            specialization text DEFAULT NULL,
+            status varchar(20) NOT NULL DEFAULT 'active',
+            created_at datetime NOT NULL,
+            updated_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY user_id (user_id),
+            KEY email (email),
+            KEY status (status)
+        ) {$charset_collate};";
+
         // Bookings table.
         $bookings_sql = "CREATE TABLE {$bookings_table} (
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -120,10 +140,28 @@ final class Schema
             KEY customer_status (customer_id, status)
         ) {$charset_collate};";
 
+        // Booking assignments table.
+        $assignments_sql = "CREATE TABLE {$assignments_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            booking_id bigint(20) unsigned NOT NULL,
+            technician_id bigint(20) unsigned NOT NULL,
+            assigned_by bigint(20) unsigned DEFAULT NULL,
+            assigned_at datetime NOT NULL,
+            unassigned_at datetime DEFAULT NULL,
+            notes text DEFAULT NULL,
+            PRIMARY KEY  (id),
+            KEY booking_id (booking_id),
+            KEY technician_id (technician_id),
+            KEY assigned_by (assigned_by),
+            KEY active_assignment (booking_id, unassigned_at)
+        ) {$charset_collate};";
+
         dbDelta($customers_sql);
         dbDelta($addresses_sql);
         dbDelta($services_sql);
+        dbDelta($technicians_sql);
         dbDelta($bookings_sql);
+        dbDelta($assignments_sql);
 
 
         // Ensure customer email addresses are optional.

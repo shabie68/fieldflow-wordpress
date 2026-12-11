@@ -12,6 +12,9 @@ use FieldFlow\Repositories\ServiceRepository;
 use FieldFlow\Services\ServiceService;
 use FieldFlow\Repositories\BookingRepository;
 use FieldFlow\Services\BookingService;
+use FieldFlow\Repositories\BookingAssignmentRepository;
+use FieldFlow\Services\BookingAssignmentService;
+use FieldFlow\Repositories\TechnicianRepository;
 
 final class AdminMenu
 {
@@ -109,6 +112,24 @@ final class AdminMenu
         );
 
         add_submenu_page(
+            null,
+            'Add Technician',
+            'Add Technician',
+            'manage_options',
+            'fieldflow-add-technician',
+            [$this, 'renderAddTechnician']
+        );
+
+        add_submenu_page(
+            null,
+            'Edit Technician',
+            'Edit Technician',
+            'manage_options',
+            'fieldflow-edit-technician',
+            [$this, 'renderEditTechnician']
+        );
+
+        add_submenu_page(
             'fieldflow',
             'Bookings',
             'Bookings',
@@ -133,6 +154,24 @@ final class AdminMenu
             'manage_options',
             'fieldflow-add-booking',
             [$this, 'renderAddBooking']
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Technicians',
+            'Technicians',
+            'manage_options',
+            'fieldflow-technicians',
+            [$this, 'renderTechnicians']
+        );
+
+        add_submenu_page(
+            null,
+            'Technician Workload',
+            'Technician Workload',
+            'manage_options',
+            'fieldflow-technician-workload',
+            [$this, 'renderTechnicianWorkload']
         );
     }
 
@@ -799,6 +838,12 @@ final class AdminMenu
 
         echo '<h1>' . esc_html($booking->booking_number) . '</h1>';
 
+        if (isset($_GET['assignment_updated']) && $_GET['assignment_updated'] === '1') {
+            echo '<div class="notice notice-success is-dismissible">';
+            echo '<p>' . esc_html__('Technician assigned successfully.', 'fieldflow') . '</p>';
+            echo '</div>';
+        }
+
         echo '<p><a href="' . esc_url(
             admin_url('admin.php?page=fieldflow-bookings')
         ) . '" class="button">&larr; Back to Bookings</a></p>';
@@ -865,6 +910,142 @@ final class AdminMenu
         echo '</tr>';
 
         echo '</table>';
+
+        // Technician assignment.
+        $assignment_repository = new BookingAssignmentRepository();
+        $technician_repository = new TechnicianRepository();
+
+        $active_assignment = $assignment_repository->findActiveByBookingId(
+            $booking_id
+        );
+
+        $assigned_technician = $active_assignment
+            ? $technician_repository->find(
+                (int) $active_assignment->technician_id
+            )
+            : null;
+
+        $technicians = array_filter(
+            $technician_repository->all(),
+            static fn($technician) => $technician->status === 'active'
+        );
+
+        echo '<h2>Technician Assignment</h2>';
+
+        if ($assigned_technician) {
+            echo '<p><strong>Currently Assigned:</strong> ' .
+                esc_html(
+                    trim(
+                        $assigned_technician->first_name . ' ' .
+                        $assigned_technician->last_name
+                    )
+                ) .
+                '</p>';
+        } else {
+            echo '<p>No technician assigned yet.</p>';
+        }
+
+        if (in_array($booking->status, ['confirmed', 'assigned', 'in_progress'], true)) {
+            echo '<form method="POST" action="' .
+                esc_url(admin_url('admin-post.php')) .
+                '">';
+
+            echo '<input type="hidden" name="action" value="fieldflow_assign_booking_technician">';
+
+            echo '<input type="hidden" name="booking_id" value="' .
+                esc_attr($booking_id) . '">';
+
+            wp_nonce_field(
+                'fieldflow_assign_booking_technician_' . $booking_id
+            );
+
+            echo '<table class="form-table">';
+
+            echo '<tr>';
+            echo '<th scope="row"><label for="technician_id">Technician</label></th>';
+            echo '<td>';
+            echo '<select name="technician_id" id="technician_id" required>';
+            echo '<option value="">Select a technician</option>';
+
+            foreach ($technicians as $technician) {
+                echo '<option value="' . esc_attr($technician->id) . '">';
+
+                echo esc_html(
+                    trim(
+                        $technician->first_name . ' ' .
+                        $technician->last_name
+                    )
+                );
+
+                echo '</option>';
+            }
+
+            echo '</select>';
+            echo '</td>';
+            echo '</tr>';
+
+            echo '<tr>';
+            echo '<th scope="row"><label for="assignment_notes">Assignment Notes</label></th>';
+            echo '<td><textarea name="notes" id="assignment_notes" rows="3" class="large-text"></textarea></td>';
+            echo '</tr>';
+
+            echo '</table>';
+
+            submit_button(
+                $active_assignment ? 'Reassign Technician' : 'Assign Technician'
+            );
+
+            echo '</form>';
+        } else {
+            echo '<p>Technician assignment is available after the booking is confirmed.</p>';
+        }
+
+        // Assignment history.
+        $assignment_history = $assignment_repository->findHistoryByBookingId(
+            $booking_id
+        );
+
+        echo '<h3>Assignment History</h3>';
+
+        if (empty($assignment_history)) {
+            echo '<p>No assignment history available.</p>';
+        } else {
+            echo '<table class="widefat striped">';
+            echo '<thead><tr>';
+            echo '<th>Technician</th>';
+            echo '<th>Assigned At</th>';
+            echo '<th>Unassigned At</th>';
+            echo '<th>Notes</th>';
+            echo '</tr></thead>';
+            echo '<tbody>';
+
+            foreach ($assignment_history as $history) {
+                $history_technician = $technician_repository->find(
+                    (int) $history->technician_id
+                );
+
+                $technician_name = $history_technician
+                    ? trim(
+                        $history_technician->first_name . ' ' .
+                        $history_technician->last_name
+                    )
+                    : 'Unknown Technician';
+
+                echo '<tr>';
+
+                echo '<td>' . esc_html($technician_name) . '</td>';
+                echo '<td>' . esc_html($history->assigned_at) . '</td>';
+                echo '<td>' . esc_html($history->unassigned_at ?: 'Currently Assigned') . '</td>';
+                echo '<td>' . esc_html($history->notes ?: '—') . '</td>';
+
+                echo '</tr>';
+            }
+
+            echo '</tbody>';
+            echo '</table>';
+        }
+
+        
 
         // Booking status actions.
         echo '<h2>Booking Actions</h2>';
@@ -1316,6 +1497,75 @@ final class AdminMenu
         exit;
     }
 
+    /**
+     * Handle booking technician assignment.
+     */
+    public function handleAssignBookingTechnician(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__('You do not have permission to perform this action.', 'fieldflow')
+            );
+        }
+
+        $booking_id = isset($_POST['booking_id'])
+            ? absint($_POST['booking_id'])
+            : 0;
+
+        if ($booking_id <= 0) {
+            wp_die(esc_html__('Invalid booking ID.', 'fieldflow'));
+        }
+
+        check_admin_referer(
+            'fieldflow_assign_booking_technician_' . $booking_id
+        );
+
+        $technician_id = isset($_POST['technician_id'])
+            ? absint($_POST['technician_id'])
+            : 0;
+
+        $notes = isset($_POST['notes'])
+            ? sanitize_textarea_field(wp_unslash($_POST['notes']))
+            : '';
+
+        $booking_service = new BookingService(
+            new BookingRepository(),
+            new CustomerRepository(),
+            new CustomerAddressRepository(),
+            new ServiceRepository()
+        );
+
+        $assignment_service = new BookingAssignmentService(
+            new BookingAssignmentRepository(),
+            new BookingRepository(),
+            new TechnicianRepository(),
+            $booking_service
+        );
+
+        $result = $assignment_service->assign(
+            $booking_id,
+            $technician_id,
+            $notes
+        );
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-view-booking',
+                    'booking_id' => $booking_id,
+                    'assignment_updated' => '1',
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
     public function renderServices(): void
     {
         if (!current_user_can('manage_options')) {
@@ -1573,6 +1823,806 @@ final class AdminMenu
         </div>
         <?php
     }
+
+
+    public function renderTechnicians(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $repository = new TechnicianRepository();
+
+        $workload_summary = $repository->getWorkloadSummary();
+
+        $workload_by_technician = [];
+
+        foreach ($workload_summary as $summary) {
+            $workload_by_technician[(int) $summary->technician_id] = $summary;
+        }
+
+        $search = isset($_GET['technician_search'])
+            ? sanitize_text_field(wp_unslash($_GET['technician_search']))
+            : '';
+
+        $status = isset($_GET['technician_status'])
+            ? sanitize_key(wp_unslash($_GET['technician_status']))
+            : '';
+
+        if (!in_array($status, ['active', 'inactive'], true)) {
+            $status = '';
+        }
+
+        $page = isset($_GET['paged'])
+            ? max(1, absint($_GET['paged']))
+            : 1;
+
+        $per_page = 10;
+
+        $technicians = $repository->paginate(
+            $page,
+            $per_page,
+            $search,
+            $status
+        );
+
+        $total_technicians = $repository->count($search, $status);
+        $total_pages = (int) ceil($total_technicians / $per_page);
+
+        ?>
+        <div class="wrap">
+            <h1 class="wp-heading-inline">
+                <?php esc_html_e('Technicians', 'fieldflow'); ?>
+            </h1>
+
+            <a
+                href="<?php echo esc_url(admin_url('admin.php?page=fieldflow-add-technician')); ?>"
+                class="page-title-action"
+            >
+                <?php esc_html_e('Add New Technician', 'fieldflow'); ?>
+            </a>
+
+            <hr class="wp-header-end">
+
+            <?php if (isset($_GET['technician_created']) && '1' === $_GET['technician_created']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p><?php esc_html_e('Technician created successfully.', 'fieldflow'); ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['technician_updated']) && '1' === $_GET['technician_updated']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p><?php esc_html_e('Technician updated successfully.', 'fieldflow'); ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php if (isset($_GET['technician_status_updated']) && '1' === $_GET['technician_status_updated']) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p><?php esc_html_e('Technician status updated successfully.', 'fieldflow'); ?></p>
+                </div>
+            <?php endif; ?>
+
+            <form method="get">
+                <input type="hidden" name="page" value="fieldflow-technicians">
+
+                <select name="technician_status">
+                    <option value="">
+                        <?php esc_html_e('All Technicians', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="active" <?php selected($status, 'active'); ?>>
+                        <?php esc_html_e('Active', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="inactive" <?php selected($status, 'inactive'); ?>>
+                        <?php esc_html_e('Inactive', 'fieldflow'); ?>
+                    </option>
+                </select>
+
+                <p class="search-box">
+                    <label class="screen-reader-text" for="technician-search-input">
+                        <?php esc_html_e('Search Technicians:', 'fieldflow'); ?>
+                    </label>
+
+                    <input
+                        type="search"
+                        id="technician-search-input"
+                        name="technician_search"
+                        value="<?php echo esc_attr($search); ?>"
+                    >
+
+                    <?php submit_button(
+                        __('Search Technicians', 'fieldflow'),
+                        'button',
+                        '',
+                        false
+                    ); ?>
+                </p>
+            </form>
+
+            <p>
+                <?php
+                printf(
+                    esc_html__('Total technicians: %d', 'fieldflow'),
+                    $total_technicians
+                );
+                ?>
+            </p>
+
+            <table class="widefat fixed striped">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e('Name', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Email', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Phone', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Specialization', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Workload', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Status', 'fieldflow'); ?></th>
+                        <th><?php esc_html_e('Actions', 'fieldflow'); ?></th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (empty($technicians)) : ?>
+                        <tr>
+                            <td colspan="7">
+                                <?php esc_html_e('No technicians found.', 'fieldflow'); ?>
+                            </td>
+                        </tr>
+                    <?php else : ?>
+                        <?php foreach ($technicians as $technician) : ?>
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <?php
+                                        echo esc_html(
+                                            trim($technician->first_name . ' ' . $technician->last_name)
+                                        );
+                                        ?>
+                                    </strong>
+                                </td>
+
+                                <td><?php echo esc_html($technician->email ?? '—'); ?></td>
+
+                                <td><?php echo esc_html($technician->phone ?? '—'); ?></td>
+
+                                <td>
+                                    <?php echo esc_html($technician->specialization ?? '—'); ?>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    $workload = $workload_by_technician[(int) $technician->id] ?? null;
+                                    ?>
+
+                                    <?php if ($workload) : ?>
+                                        <strong>
+                                            <?php esc_html_e('Active:', 'fieldflow'); ?>
+                                            <?php echo esc_html($workload->active_assignments); ?>
+                                        </strong>
+                                        <br>
+
+                                        <?php esc_html_e('Upcoming:', 'fieldflow'); ?>
+                                        <?php echo esc_html($workload->upcoming_bookings); ?>
+                                        <br>
+
+                                        <?php esc_html_e('Overdue:', 'fieldflow'); ?>
+                                        <strong>
+                                            <?php echo esc_html($workload->overdue_bookings); ?>
+                                        </strong>
+
+                                        <?php esc_html_e('In Progress:', 'fieldflow'); ?>
+                                        <?php echo esc_html($workload->in_progress_jobs); ?>
+                                        <br>
+
+                                        <?php esc_html_e('Completed:', 'fieldflow'); ?>
+                                        <?php echo esc_html($workload->completed_jobs); ?>
+                                    <?php else : ?>
+                                        —
+                                    <?php endif; ?>
+
+
+                                    <br><br>
+                                    <a href="<?php echo esc_url(
+                                        admin_url(
+                                            'admin.php?page=fieldflow-technician-workload&technician_id=' .
+                                            absint($technician->id)
+                                        )
+                                    ); ?>">
+                                        <?php esc_html_e('View bookings', 'fieldflow'); ?>
+                                    </a>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html(ucfirst($technician->status)); ?>
+                                </td>
+
+                                <td>
+                                    <a
+                                        href="<?php
+                                        echo esc_url(
+                                            admin_url(
+                                                'admin.php?page=fieldflow-edit-technician&technician_id=' .
+                                                absint($technician->id)
+                                            )
+                                        );
+                                        ?>"
+                                    >
+                                        <?php esc_html_e('Edit', 'fieldflow'); ?>
+                                    </a>
+
+                                    |
+
+                                    <?php if ('active' === $technician->status) : ?>
+                                        <a
+                                            href="<?php
+                                            echo esc_url(
+                                                wp_nonce_url(
+                                                    admin_url(
+                                                        'admin-post.php?action=fieldflow_update_technician_status' .
+                                                        '&technician_id=' . absint($technician->id) .
+                                                        '&status=inactive'
+                                                    ),
+                                                    'fieldflow_update_technician_status_' . absint($technician->id)
+                                                )
+                                            );
+                                            ?>"
+                                            onclick="return confirm('<?php echo esc_js(__('Deactivate this technician?', 'fieldflow')); ?>');"
+                                        >
+                                            <?php esc_html_e('Deactivate', 'fieldflow'); ?>
+                                        </a>
+                                    <?php else : ?>
+                                        <a
+                                            href="<?php
+                                            echo esc_url(
+                                                wp_nonce_url(
+                                                    admin_url(
+                                                        'admin-post.php?action=fieldflow_update_technician_status' .
+                                                        '&technician_id=' . absint($technician->id) .
+                                                        '&status=active'
+                                                    ),
+                                                    'fieldflow_update_technician_status_' . absint($technician->id)
+                                                )
+                                            );
+                                            ?>"
+                                            onclick="return confirm('<?php echo esc_js(__('Activate this technician?', 'fieldflow')); ?>');"
+                                        >
+                                            <?php esc_html_e('Activate', 'fieldflow'); ?>
+                                        </a>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+
+            <?php if ($total_pages > 1) : ?>
+                <?php
+                echo wp_kses_post(
+                    paginate_links([
+                        'base' => add_query_arg(
+                            array_filter([
+                                'page' => 'fieldflow-technicians',
+                                'technician_search' => $search,
+                                'technician_status' => $status,
+                                'paged' => '%#%',
+                            ], static fn($value) => $value !== ''),
+                            admin_url('admin.php')
+                        ),
+                        'format' => '',
+                        'current' => $page,
+                        'total' => $total_pages,
+                    ])
+                );
+                ?>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    //here add 
+
+    public function renderTechnicianWorkload(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $technician_id = isset($_GET['technician_id'])
+            ? absint($_GET['technician_id'])
+            : 0;
+
+        if (!$technician_id) {
+            wp_die(esc_html__('Invalid technician ID.', 'fieldflow'));
+        }
+
+        $technician_repository = new TechnicianRepository();
+        $technician = $technician_repository->find($technician_id);
+
+        if (!$technician) {
+            wp_die(esc_html__('Technician not found.', 'fieldflow'));
+        }
+
+        $assignment_repository = new BookingAssignmentRepository();
+        $assignment_type = isset($_GET['assignment_type'])
+            ? sanitize_key(wp_unslash($_GET['assignment_type']))
+            : 'active';
+
+        if (!in_array($assignment_type, ['active', 'history', 'all'], true)) {
+            $assignment_type = 'active';
+        }
+
+        $assignment_repository = new BookingAssignmentRepository();
+        $bookings = $assignment_repository->findBookingsByTechnicianId(
+            $technician_id,
+            $assignment_type
+        );
+
+        ?>
+        <div class="wrap">
+            <h1>
+                <?php
+                echo esc_html(
+                    sprintf(
+                        __('Workload: %s %s', 'fieldflow'),
+                        $technician->first_name,
+                        $technician->last_name
+                    )
+                );
+                ?>
+            </h1>
+
+            <p>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fieldflow-technicians')); ?>">
+                    &larr; <?php esc_html_e('Back to Technicians', 'fieldflow'); ?>
+                </a>
+            </p>
+
+            <h2><?php esc_html_e('Assigned Bookings', 'fieldflow'); ?></h2>
+            <form method="get" style="margin: 15px 0;">
+                <input type="hidden" name="page" value="fieldflow-technician-workload">
+
+                <input
+                    type="hidden"
+                    name="technician_id"
+                    value="<?php echo esc_attr($technician_id); ?>"
+                >
+
+                <label for="assignment_type">
+                    <?php esc_html_e('Assignment Type:', 'fieldflow'); ?>
+                </label>
+
+                <select name="assignment_type" id="assignment_type">
+                    <option value="active" <?php selected($assignment_type, 'active'); ?>>
+                        <?php esc_html_e('Active Assignments', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="history" <?php selected($assignment_type, 'history'); ?>>
+                        <?php esc_html_e('Previous Assignments', 'fieldflow'); ?>
+                    </option>
+
+                    <option value="all" <?php selected($assignment_type, 'all'); ?>>
+                        <?php esc_html_e('All Assignments', 'fieldflow'); ?>
+                    </option>
+                </select>
+
+                <?php submit_button(__('Filter', 'fieldflow'), 'secondary', 'filter', false); ?>
+            </form>
+
+            <?php if (empty($bookings)) : ?>
+                <p><?php esc_html_e('No active bookings assigned to this technician.', 'fieldflow'); ?></p>
+            <?php else : ?>
+                <table class="widefat striped">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e('Booking Number', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Customer', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Service', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Scheduled Date', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Scheduled Time', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Status', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Assigned At', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Unassigned At', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Assignment Notes', 'fieldflow'); ?></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <?php foreach ($bookings as $booking) : ?>
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <?php echo esc_html($booking->booking_number); ?>
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    $customer_name = !empty($booking->company_name)
+                                        ? $booking->company_name
+                                        : trim(
+                                            $booking->first_name . ' ' .
+                                            $booking->last_name
+                                        );
+
+                                    echo esc_html($customer_name ?: '—');
+                                    ?>
+                                </td>
+
+                                <td><?php echo esc_html($booking->service_name); ?></td>
+
+                                <td><?php echo esc_html($booking->requested_date ?: '—'); ?></td>
+
+                                <td><?php echo esc_html($booking->requested_time ?: '—'); ?></td>
+
+                                <td><?php echo esc_html(ucfirst($booking->status)); ?></td>
+
+                                <td>
+                                    <?php echo esc_html($booking->assigned_at ?: '—'); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->unassigned_at ?: '—'); ?>
+                                </td>
+
+                                <td>
+                                    <?php echo esc_html($booking->assignment_notes ?: '—'); ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+
+    public function renderAddTechnician(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $users = get_users([
+            'orderby' => 'display_name',
+            'order' => 'ASC',
+            'fields' => ['ID', 'display_name', 'user_email'],
+        ]);
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Add New Technician', 'fieldflow'); ?></h1>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="fieldflow_create_technician">
+
+                <?php wp_nonce_field('fieldflow_create_technician'); ?>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">
+                            <label for="first_name">
+                                <?php esc_html_e('First Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="first_name"
+                                id="first_name"
+                                class="regular-text"
+                                maxlength="100"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="last_name">
+                                <?php esc_html_e('Last Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="last_name"
+                                id="last_name"
+                                class="regular-text"
+                                maxlength="100"
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="email">
+                                <?php esc_html_e('Email', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="email"
+                                name="email"
+                                id="email"
+                                class="regular-text"
+                                maxlength="190"
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="phone">
+                                <?php esc_html_e('Phone', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="phone"
+                                id="phone"
+                                class="regular-text"
+                                maxlength="30"
+                            >
+                            <p class="description">
+                                <?php esc_html_e('Provide an email address or phone number.', 'fieldflow'); ?>
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="specialization">
+                                <?php esc_html_e('Specialization', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <textarea
+                                name="specialization"
+                                id="specialization"
+                                class="large-text"
+                                rows="4"
+                            ></textarea>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="user_id">
+                                <?php esc_html_e('WordPress User Account', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <select name="user_id" id="user_id">
+                                <option value="0">
+                                    <?php esc_html_e('No linked account', 'fieldflow'); ?>
+                                </option>
+
+                                <?php foreach ($users as $user) : ?>
+                                    <option value="<?php echo esc_attr($user->ID); ?>">
+                                        <?php
+                                        echo esc_html(
+                                            $user->display_name . ' (' . $user->user_email . ')'
+                                        );
+                                        ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <p class="description">
+                                <?php esc_html_e('Optionally link this technician to an existing WordPress user.', 'fieldflow'); ?>
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button(__('Create Technician', 'fieldflow')); ?>
+            </form>
+        </div>
+        <?php
+    }
+
+
+    public function renderEditTechnician(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        $technician_id = isset($_GET['technician_id'])
+            ? absint($_GET['technician_id'])
+            : 0;
+
+        if (!$technician_id) {
+            wp_die(
+                esc_html__('Invalid technician ID.', 'fieldflow'),
+                '',
+                ['response' => 400]
+            );
+        }
+
+        $repository = new TechnicianRepository();
+        $technician = $repository->find($technician_id);
+
+        if (!$technician) {
+            wp_die(
+                esc_html__('Technician not found.', 'fieldflow'),
+                '',
+                ['response' => 404]
+            );
+        }
+
+        $users = get_users([
+            'orderby' => 'display_name',
+            'order' => 'ASC',
+            'fields' => ['ID', 'display_name', 'user_email'],
+        ]);
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Edit Technician', 'fieldflow'); ?></h1>
+
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="fieldflow_update_technician">
+
+                <input
+                    type="hidden"
+                    name="technician_id"
+                    value="<?php echo esc_attr($technician->id); ?>"
+                >
+
+                <?php wp_nonce_field('fieldflow_update_technician_' . $technician->id); ?>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">
+                            <label for="first_name">
+                                <?php esc_html_e('First Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="first_name"
+                                id="first_name"
+                                class="regular-text"
+                                maxlength="100"
+                                value="<?php echo esc_attr($technician->first_name); ?>"
+                                required
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="last_name">
+                                <?php esc_html_e('Last Name', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="last_name"
+                                id="last_name"
+                                class="regular-text"
+                                maxlength="100"
+                                value="<?php echo esc_attr($technician->last_name); ?>"
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="email">
+                                <?php esc_html_e('Email', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="email"
+                                name="email"
+                                id="email"
+                                class="regular-text"
+                                maxlength="190"
+                                value="<?php echo esc_attr($technician->email ?? ''); ?>"
+                            >
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="phone">
+                                <?php esc_html_e('Phone', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <input
+                                type="text"
+                                name="phone"
+                                id="phone"
+                                class="regular-text"
+                                maxlength="30"
+                                value="<?php echo esc_attr($technician->phone ?? ''); ?>"
+                            >
+                            <p class="description">
+                                <?php esc_html_e('Provide an email address or phone number.', 'fieldflow'); ?>
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="specialization">
+                                <?php esc_html_e('Specialization', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <textarea
+                                name="specialization"
+                                id="specialization"
+                                class="large-text"
+                                rows="4"
+                            ><?php echo esc_textarea($technician->specialization ?? ''); ?></textarea>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <th scope="row">
+                            <label for="user_id">
+                                <?php esc_html_e('WordPress User Account', 'fieldflow'); ?>
+                            </label>
+                        </th>
+                        <td>
+                            <select name="user_id" id="user_id">
+                                <option value="0">
+                                    <?php esc_html_e('No linked account', 'fieldflow'); ?>
+                                </option>
+
+                                <?php foreach ($users as $user) : ?>
+                                    <option
+                                        value="<?php echo esc_attr($user->ID); ?>"
+                                        <?php selected((int) $technician->user_id, (int) $user->ID); ?>
+                                    >
+                                        <?php
+                                        echo esc_html(
+                                            $user->display_name . ' (' . $user->user_email . ')'
+                                        );
+                                        ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </td>
+                    </tr>
+                </table>
+
+                <?php submit_button(__('Update Technician', 'fieldflow')); ?>
+            </form>
+        </div>
+        <?php
+    }
+
 
 
     public function renderAddCustomer(): void
@@ -2737,6 +3787,135 @@ final class AdminMenu
             )
         );
 
+        exit;
+    }
+
+
+    public function handleCreateTechnician(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to perform this action.',
+                    'fieldflow'
+                )
+            );
+        }
+
+        check_admin_referer('fieldflow_create_technician');
+
+        $repository = new TechnicianRepository();
+        $service = new \FieldFlow\Services\TechnicianService($repository);
+
+        $result = $service->create([
+            'first_name' => isset($_POST['first_name'])
+                ? sanitize_text_field(wp_unslash($_POST['first_name']))
+                : '',
+            'last_name' => isset($_POST['last_name'])
+                ? sanitize_text_field(wp_unslash($_POST['last_name']))
+                : '',
+            'email' => isset($_POST['email'])
+                ? sanitize_email(wp_unslash($_POST['email']))
+                : '',
+            'phone' => isset($_POST['phone'])
+                ? sanitize_text_field(wp_unslash($_POST['phone']))
+                : '',
+            'specialization' => isset($_POST['specialization'])
+                ? sanitize_textarea_field(wp_unslash($_POST['specialization']))
+                : '',
+            'user_id' => isset($_POST['user_id'])
+                ? absint($_POST['user_id'])
+                : 0,
+        ]);
+
+        if (is_wp_error($result)) {
+            wp_die(
+                esc_html($result->get_error_message()),
+                esc_html__('Unable to create technician', 'fieldflow'),
+                ['response' => 400]
+            );
+        }
+
+        wp_safe_redirect(
+            add_query_arg(
+                [
+                    'page' => 'fieldflow-technicians',
+                    'technician_created' => 1,
+                ],
+                admin_url('admin.php')
+            )
+        );
+
+        exit;
+    }
+
+    public function handleUpdateTechnician(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You do not have permission to perform this action.');
+        }
+
+        $technician_id = absint($_POST['technician_id'] ?? 0);
+
+        if (!$technician_id) {
+            wp_die('Invalid technician ID.');
+        }
+
+        check_admin_referer(
+            'fieldflow_update_technician_' . $technician_id
+        );
+
+        $technicians = new TechnicianRepository();
+        $service = new \FieldFlow\Services\TechnicianService($technicians);
+
+        $result = $service->update($technician_id, [
+            'first_name' => sanitize_text_field($_POST['first_name'] ?? ''),
+            'last_name' => sanitize_text_field($_POST['last_name'] ?? ''),
+            'email' => sanitize_email($_POST['email'] ?? ''),
+            'phone' => sanitize_text_field($_POST['phone'] ?? ''),
+            'specialization' => sanitize_textarea_field($_POST['specialization'] ?? ''),
+            'user_id' => absint($_POST['user_id'] ?? 0),
+        ]);
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        wp_safe_redirect(
+            admin_url('admin.php?page=fieldflow-technicians&technician_updated=1')
+        );
+        exit;
+    }
+
+    public function handleUpdateTechnicianStatus(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You do not have permission to perform this action.');
+        }
+
+        $technician_id = absint($_GET['technician_id'] ?? 0);
+        $status = sanitize_text_field($_GET['status'] ?? '');
+
+        if (!$technician_id) {
+            wp_die('Invalid technician ID.');
+        }
+
+        check_admin_referer(
+            'fieldflow_update_technician_status_' . $technician_id
+        );
+
+        $technicians = new TechnicianRepository();
+        $service = new \FieldFlow\Services\TechnicianService($technicians);
+
+        $result = $service->updateStatus($technician_id, $status);
+
+        if (is_wp_error($result)) {
+            wp_die(esc_html($result->get_error_message()));
+        }
+
+        wp_safe_redirect(
+            admin_url('admin.php?page=fieldflow-technicians&technician_status_updated=1')
+        );
         exit;
     }
 
