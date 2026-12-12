@@ -2,6 +2,11 @@
 
 namespace FieldFlow\Core;
 
+use FieldFlow\Frontend\ServiceListing;
+use FieldFlow\Frontend\BookingForm;
+use FieldFlow\Frontend\BookingConfirmation;
+use FieldFlow\Frontend\CustomerBookingHistory;
+
 defined('ABSPATH') || exit;
 
 final class Plugin
@@ -129,5 +134,17 @@ final class Plugin
             'admin_post_fieldflow_export_booking_report',
             [$admin_menu, 'handleExportBookingReport']
         );
+
+        $service_listing = new ServiceListing();
+        $service_listing->register();
+
+        $booking_form = new BookingForm();
+        $booking_form->register();
+
+        $booking_confirmation = new BookingConfirmation();
+        $booking_confirmation->register();
+
+        $customer_booking_history = new CustomerBookingHistory();
+        $customer_booking_history->register();
     }
 }

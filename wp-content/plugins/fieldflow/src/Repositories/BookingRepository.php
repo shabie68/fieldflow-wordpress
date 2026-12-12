@@ -121,6 +121,53 @@ final class BookingRepository
         return $wpdb->get_results($sql) ?: [];
     }
 
+
+    /**
+     * Retrieve paginated bookings belonging to a customer.
+     */
+    public function paginateByCustomerId(
+        int $customer_id,
+        int $page = 1,
+        int $per_page = 10
+    ): array {
+        global $wpdb;
+
+        $page = max(1, $page);
+        $per_page = max(1, $per_page);
+        $offset = ($page - 1) * $per_page;
+
+        $sql = $wpdb->prepare(
+            "SELECT *
+            FROM {$this->table}
+            WHERE customer_id = %d
+            ORDER BY requested_date DESC, id DESC
+            LIMIT %d OFFSET %d",
+            $customer_id,
+            $per_page,
+            $offset
+        );
+
+        return $wpdb->get_results($sql) ?: [];
+    }
+
+    /**
+     * Count bookings belonging to a customer.
+     */
+    public function countByCustomerId(int $customer_id): int
+    {
+        global $wpdb;
+
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*)
+                FROM {$this->table}
+                WHERE customer_id = %d",
+                $customer_id
+            )
+        );
+    }
+
+
     /**
  * Update booking details.
  *

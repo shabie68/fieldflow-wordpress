@@ -49,6 +49,21 @@ final class CustomerRepository
     }
 
     /**
+     * Find a customer by email address.
+     */
+    public function findByEmail(string $email): ?object
+    {
+        $customer = $this->db->get_row(
+            $this->db->prepare(
+                "SELECT * FROM {$this->table} WHERE email = %s LIMIT 1",
+                $email
+            )
+        );
+
+        return $customer ?: null;
+    }
+
+    /**
      * Create a customer record.
      *
      * Returns the new customer ID, or false on failure.
@@ -90,6 +105,20 @@ final class CustomerRepository
         }
 
         return (int) $this->db->insert_id;
+    }
+
+    /**
+     * Delete a customer record.
+     *
+     * Used to clean up incomplete guest registrations.
+     */
+    public function delete(int $customer_id): int|false
+    {
+        return $this->db->delete(
+            $this->table,
+            ['id' => $customer_id],
+            ['%d']
+        );
     }
 
 

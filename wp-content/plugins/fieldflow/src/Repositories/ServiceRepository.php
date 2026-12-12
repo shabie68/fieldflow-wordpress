@@ -322,4 +322,26 @@ final class ServiceRepository
             $this->db->prepare($sql, ...$params)
         );
     }
+
+    /**
+     * Retrieve all active services for the public frontend.
+     */
+    public function getActiveServices(): array
+    {
+        $services = $this->db->get_results(
+            "SELECT
+                id,
+                name,
+                slug,
+                description,
+                category,
+                base_price,
+                estimated_duration
+            FROM {$this->table}
+            WHERE status = 'active'
+            ORDER BY category ASC, name ASC"
+        );
+
+        return $services ?: [];
+    }
 }
