@@ -17,6 +17,7 @@ use FieldFlow\Services\BookingAssignmentService;
 use FieldFlow\Repositories\TechnicianRepository;
 use FieldFlow\Services\NotificationService;
 use FieldFlow\Repositories\NotificationRepository;
+use FieldFlow\Services\SettingsService;
 
 final class AdminMenu
 {
@@ -1303,7 +1304,8 @@ final class AdminMenu
                                         <option value="<?php echo esc_attr($service->id); ?>">
                                             <?php
                                             echo esc_html(
-                                                $service->name . ' - PKR ' .
+                                                $service->name . ' - ' .
+                                                SettingsService::get('currency_code') . ' ' .
                                                 number_format(
                                                     (float) $service->base_price,
                                                     2
@@ -2625,6 +2627,11 @@ final class AdminMenu
 
         $summary = $repository->getReportSummary($date_from, $date_to);
 
+        $currency_totals = $repository->getReportValuesByCurrency(
+            $date_from,
+            $date_to
+        );
+
         $bookings = $repository->getReportBookings(
             $date_from,
             $date_to,
@@ -2750,17 +2757,24 @@ final class AdminMenu
                 </div>
 
                 <div>
-                    <h3>Total Booking Value</h3>
-                    <p>
-                        <?php
-                        echo esc_html(
-                            'PKR ' . number_format(
-                                (float) ($summary->total_booking_value ?? 0),
-                                2
-                            )
-                        );
-                        ?>
-                    </p>
+                    <h3>Booking Value</h3>
+                    <?php if (empty($currency_totals)) : ?>
+                        <p>0.00</p>
+                    <?php else : ?>
+                        <?php foreach ($currency_totals as $currency_total) : ?>
+                            <p>
+                                <?php
+                                echo esc_html(
+                                    $currency_total->currency_code . ' ' .
+                                    number_format(
+                                        (float) $currency_total->total_value,
+                                        2
+                                    )
+                                );
+                                ?>
+                            </p>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -4750,7 +4764,7 @@ final class AdminMenu
         echo '<select name="status">';
         echo '<option value="">All statuses</option>';
 
-        foreach (['sent', 'failed', 'pending'] as $option) {
+        foreach (['sent', 'failed', 'pending', 'skipped'] as $option) {
             printf(
                 '<option value="%1$s" %2$s>%3$s</option>',
                 esc_attr($option),
@@ -4833,6 +4847,9 @@ final class AdminMenu
                     'sent' => '#00a32a',
                     'failed' => '#d63638',
                     'pending' => '#dba617',
+                    'skipped' => '#646970',
+                    'processing' => '#2271b1',
+                    'retried' => '#00a32a',
                 ];
 
                 $status_color = $status_colors[$notification->status] ?? '#646970';

@@ -365,7 +365,7 @@ public function update(int $booking_id, array $data): bool
                     ELSE 0
                 END) AS cancelled_bookings,
 
-                COALESCE(SUM(service_price), 0) AS total_booking_value
+                COUNT(DISTINCT currency_code) AS currency_count
 
             FROM {$this->table}
             WHERE " . implode(' AND ', $where);
@@ -375,6 +375,45 @@ public function update(int $booking_id, array $data): bool
         }
 
         return $wpdb->get_row($sql) ?: (object) [];
+    }
+
+    /**
+     * Get booking value grouped by currency.
+     */
+    public function getReportValuesByCurrency(
+        string $date_from = '',
+        string $date_to = ''
+    ): array {
+        global $wpdb;
+
+        $where = ['1=1'];
+        $params = [];
+
+        if ($date_from !== '') {
+            $where[] = 'requested_date >= %s';
+            $params[] = $date_from;
+        }
+
+        if ($date_to !== '') {
+            $where[] = 'requested_date <= %s';
+            $params[] = $date_to;
+        }
+
+        $sql = "
+            SELECT
+                currency_code,
+                COALESCE(SUM(service_price), 0) AS total_value
+            FROM {$this->table}
+            WHERE " . implode(' AND ', $where) . "
+            GROUP BY currency_code
+            ORDER BY currency_code ASC
+        ";
+
+        if (!empty($params)) {
+            $sql = $wpdb->prepare($sql, $params);
+        }
+
+        return $wpdb->get_results($sql) ?: [];
     }
 
     /**

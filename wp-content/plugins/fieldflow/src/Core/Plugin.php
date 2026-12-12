@@ -38,6 +38,11 @@ final class Plugin
 
         add_action('admin_menu', [$admin_menu, 'register']);
 
+        $settings_page = new \FieldFlow\Admin\SettingsPage();
+
+        add_action('admin_menu', [$settings_page, 'register']);
+        add_action('admin_init', [$settings_page, 'registerSettings']);
+
         add_action(
             'admin_post_fieldflow_create_customer',
             [$admin_menu, 'handleCreateCustomer']

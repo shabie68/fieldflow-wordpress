@@ -8,6 +8,7 @@ use FieldFlow\Repositories\BookingRepository;
 use FieldFlow\Repositories\CustomerRepository;
 use FieldFlow\Repositories\TechnicianRepository;
 use FieldFlow\Repositories\NotificationRepository;
+use FieldFlow\Services\SettingsService;
 
 final class NotificationService
 {
@@ -177,7 +178,8 @@ final class NotificationService
             return false;
         }
 
-        $admin_email = get_option('admin_email');
+        $admin_email = SettingsService::get('admin_notification_email')
+                        ?: get_option('admin_email');
 
         if (!is_email($admin_email)) {
             return false;
@@ -415,6 +417,21 @@ final class NotificationService
         string $message,
         ?int $technician_id = null
     ): bool {
+
+                // Respect the global notification setting.
+        if (!SettingsService::get('notifications_enabled')) {
+            $this->notification_logs->create([
+                'booking_id' => $booking_id,
+                'technician_id' => $technician_id,
+                'recipient_email' => $recipient,
+                'notification_type' => $type,
+                'subject' => $subject,
+                'status' => 'skipped',
+                'error_message' => 'Email notifications are disabled in FieldFlow settings.',
+            ]);
+
+            return true;
+        }
         $mail_error = null;
 
         $error_handler = static function ($error) use (&$mail_error): void {

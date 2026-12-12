@@ -111,7 +111,9 @@ final class BookingService
         }
 
         // Generate a unique booking reference.
-        $booking_number = 'FF-' . strtoupper(
+        $booking_prefix = SettingsService::get('booking_prefix') ?: 'FF';
+
+        $booking_number = strtoupper($booking_prefix) . '-' . strtoupper(
             wp_generate_password(12, false, false)
         );
 
@@ -126,7 +128,7 @@ final class BookingService
 
             'service_name' => $service->name,
             'service_price' => $service->base_price,
-            'currency_code' => 'PKR',
+            'currency_code' => SettingsService::get('currency_code') ?: 'PKR',
             'estimated_duration' => (int) $service->estimated_duration,
 
             'address_line_1' => $address->address_line_1,
