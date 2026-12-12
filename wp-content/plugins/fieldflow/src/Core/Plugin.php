@@ -6,6 +6,12 @@ use FieldFlow\Frontend\ServiceListing;
 use FieldFlow\Frontend\BookingForm;
 use FieldFlow\Frontend\BookingConfirmation;
 use FieldFlow\Frontend\CustomerBookingHistory;
+use FieldFlow\Frontend\Homepage;
+use FieldFlow\Frontend\ServicesPage;
+use FieldFlow\Frontend\SiteLayout;
+use FieldFlow\Frontend\AboutPage;
+use FieldFlow\Frontend\FaqPage;
+use FieldFlow\Frontend\ContactPage;
 
 defined('ABSPATH') || exit;
 
@@ -146,5 +152,23 @@ final class Plugin
 
         $customer_booking_history = new CustomerBookingHistory();
         $customer_booking_history->register();
+
+        $homepage = new Homepage();
+        $homepage->register();
+
+        $site_layout = new SiteLayout();
+        $site_layout->register();
+
+        $services_page = new ServicesPage();
+        $services_page->register();
+
+        $about_page = new AboutPage();
+        $about_page->register();
+
+        $faq_page = new FaqPage();
+        $faq_page->register();
+
+        $contact_page = new ContactPage();
+        $contact_page->register();
     }
 }
