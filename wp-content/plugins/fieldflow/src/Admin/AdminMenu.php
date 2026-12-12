@@ -15,6 +15,8 @@ use FieldFlow\Services\BookingService;
 use FieldFlow\Repositories\BookingAssignmentRepository;
 use FieldFlow\Services\BookingAssignmentService;
 use FieldFlow\Repositories\TechnicianRepository;
+use FieldFlow\Services\NotificationService;
+use FieldFlow\Repositories\NotificationRepository;
 
 final class AdminMenu
 {
@@ -158,6 +160,15 @@ final class AdminMenu
 
         add_submenu_page(
             'fieldflow',
+            'Notifications',
+            'Notifications',
+            'manage_options',
+            'fieldflow-notifications',
+            [$this, 'renderNotifications']
+        );
+
+        add_submenu_page(
+            'fieldflow',
             'Technicians',
             'Technicians',
             'manage_options',
@@ -172,6 +183,38 @@ final class AdminMenu
             'manage_options',
             'fieldflow-technician-workload',
             [$this, 'renderTechnicianWorkload']
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Technician Performance',
+            'Performance',
+            'manage_options',
+            'fieldflow-technician-performance',
+            [$this, 'renderTechnicianPerformance']
+        );
+
+        add_submenu_page(
+            'fieldflow',
+            'Booking Reports',
+            'Reports',
+            'manage_options',
+            'fieldflow-booking-reports',
+            [$this, 'renderBookingReports']
+        );
+
+        add_submenu_page(
+            null,
+            'Notification Details',
+            'Notification Details',
+            'manage_options',
+            'fieldflow-view-notification',
+            [$this, 'renderViewNotification']
+        );
+
+        add_action(
+            'admin_post_fieldflow_retry_notification',
+            [$this, 'handleRetryNotification']
         );
     }
 
@@ -1429,6 +1472,15 @@ final class AdminMenu
             );
         }
 
+        // Send booking confirmation to the customer.
+        $notification_service = new NotificationService(
+            new BookingRepository(),
+            new CustomerRepository()
+        );
+
+        $notification_service->sendBookingConfirmation($result);
+        $notification_service->sendAdminBookingNotification($result);
+
         wp_safe_redirect(
             add_query_arg(
                 [
@@ -2288,7 +2340,615 @@ final class AdminMenu
         <?php
     }
 
+    public function renderTechnicianPerformance(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(
+                esc_html__(
+                    'You do not have permission to access this page.',
+                    'fieldflow'
+                )
+            );
+        }
 
+        $date_from = isset($_GET['date_from'])
+            ? sanitize_text_field(wp_unslash($_GET['date_from']))
+            : '';
+
+        $date_to = isset($_GET['date_to'])
+            ? sanitize_text_field(wp_unslash($_GET['date_to']))
+            : '';
+
+        // Validate date formats.
+        foreach (['date_from', 'date_to'] as $date_field) {
+            $value = $$date_field;
+
+            if (
+                $value !== '' &&
+                !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)
+            ) {
+                $$date_field = '';
+            }
+        }
+
+        if (
+            $date_from !== '' &&
+            $date_to !== '' &&
+            $date_from > $date_to
+        ) {
+            $date_from = '';
+            $date_to = '';
+        }
+
+        $technician_repository = new TechnicianRepository();
+
+        $technicians = $technician_repository->all();
+
+        $performance = $technician_repository->getPerformanceSummary(
+            $date_from,
+            $date_to
+        );
+
+        $technician_names = [];
+
+        foreach ($technicians as $technician) {
+            $technician_names[$technician->id] = trim(
+                $technician->first_name . ' ' . $technician->last_name
+            );
+        }
+
+        $totals = [
+            'assigned'   => 0,
+            'completed'  => 0,
+            'cancelled'  => 0,
+            'in_progress' => 0,
+        ];
+
+        foreach ($performance as $row) {
+            $totals['assigned'] += (int) $row->total_assigned_jobs;
+            $totals['completed'] += (int) $row->completed_jobs;
+            $totals['cancelled'] += (int) $row->cancelled_jobs;
+            $totals['in_progress'] += (int) $row->in_progress_jobs;
+        }
+
+        $overall_completion_rate = $totals['assigned'] > 0
+            ? round(
+                ($totals['completed'] / $totals['assigned']) * 100,
+                2
+            )
+            : 0;
+
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('Technician Performance', 'fieldflow'); ?></h1>
+
+            <p>
+                <?php esc_html_e(
+                    'Review technician assignments, completion rates, and job performance.',
+                    'fieldflow'
+                ); ?>
+            </p>
+
+            <form method="get" style="margin: 20px 0;">
+                <input
+                    type="hidden"
+                    name="page"
+                    value="fieldflow-technician-performance"
+                >
+
+                <label for="date_from">
+                    <?php esc_html_e('From:', 'fieldflow'); ?>
+                </label>
+
+                <input
+                    type="date"
+                    id="date_from"
+                    name="date_from"
+                    value="<?php echo esc_attr($date_from); ?>"
+                >
+
+                <label for="date_to">
+                    <?php esc_html_e('To:', 'fieldflow'); ?>
+                </label>
+
+                <input
+                    type="date"
+                    id="date_to"
+                    name="date_to"
+                    value="<?php echo esc_attr($date_to); ?>"
+                >
+
+                <?php
+                submit_button(
+                    __('Apply Filters', 'fieldflow'),
+                    'secondary',
+                    'filter',
+                    false
+                );
+                ?>
+
+                <a
+                    href="<?php echo esc_url(
+                        admin_url('admin.php?page=fieldflow-technician-performance')
+                    ); ?>"
+                    class="button"
+                >
+                    <?php esc_html_e('Reset', 'fieldflow'); ?>
+                </a>
+            </form>
+
+            <div style="display:flex; gap:15px; flex-wrap:wrap; margin:20px 0;">
+
+                <?php
+                $summary_cards = [
+                    'Total Assigned Jobs' => $totals['assigned'],
+                    'Completed Jobs'      => $totals['completed'],
+                    'Cancelled Jobs'      => $totals['cancelled'],
+                    'In Progress Jobs'    => $totals['in_progress'],
+                    'Completion Rate'     => $overall_completion_rate . '%',
+                ];
+                ?>
+
+                <?php foreach ($summary_cards as $label => $value) : ?>
+                    <div class="card" style="min-width:150px; padding:15px; margin:0;">
+                        <h3><?php echo esc_html($label); ?></h3>
+                        <strong style="font-size:24px;">
+                            <?php echo esc_html((string) $value); ?>
+                        </strong>
+                    </div>
+                <?php endforeach; ?>
+
+            </div>
+
+            <h2><?php esc_html_e('Technician Performance Details', 'fieldflow'); ?></h2>
+
+            <?php if (empty($performance)) : ?>
+                <p><?php esc_html_e('No performance data found.', 'fieldflow'); ?></p>
+            <?php else : ?>
+
+                <table class="widefat striped">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e('Technician', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Assigned Jobs', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Completed', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Cancelled', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('In Progress', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Completion Rate', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Avg. Completion (Minutes)', 'fieldflow'); ?></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <?php foreach ($performance as $row) : ?>
+                            <tr>
+                                <td>
+                                    <strong>
+                                        <?php
+                                        echo esc_html(
+                                            $technician_names[$row->technician_id]
+                                            ?? 'Technician #' . $row->technician_id
+                                        );
+                                        ?>
+                                    </strong>
+                                </td>
+
+                                <td><?php echo esc_html((string) $row->total_assigned_jobs); ?></td>
+                                <td><?php echo esc_html((string) $row->completed_jobs); ?></td>
+                                <td><?php echo esc_html((string) $row->cancelled_jobs); ?></td>
+                                <td><?php echo esc_html((string) $row->in_progress_jobs); ?></td>
+
+                                <td>
+                                    <?php
+                                    echo esc_html(
+                                        number_format((float) $row->completion_rate, 2) . '%'
+                                    );
+                                    ?>
+                                </td>
+
+                                <td>
+                                    <?php
+                                    echo $row->average_completion_minutes !== null
+                                        ? esc_html(
+                                            number_format(
+                                                (float) $row->average_completion_minutes,
+                                                2
+                                            )
+                                        )
+                                        : '—';
+                                    ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Render booking reports page.
+     */
+    public function renderBookingReports(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You do not have permission to access this page.');
+        }
+
+        $date_from = isset($_GET['date_from'])
+            ? sanitize_text_field(wp_unslash($_GET['date_from']))
+            : '';
+
+        $date_to = isset($_GET['date_to'])
+            ? sanitize_text_field(wp_unslash($_GET['date_to']))
+            : '';
+
+        $status = isset($_GET['status'])
+            ? sanitize_text_field(wp_unslash($_GET['status']))
+            : '';
+
+        $allowed_statuses = [
+            'pending',
+            'confirmed',
+            'assigned',
+            'in_progress',
+            'completed',
+            'cancelled',
+        ];
+
+        if (!in_array($status, $allowed_statuses, true)) {
+            $status = '';
+        }
+
+        $date_from = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_from)
+            && checkdate(
+                (int) substr($date_from, 5, 2),
+                (int) substr($date_from, 8, 2),
+                (int) substr($date_from, 0, 4)
+            ) ? $date_from : '';
+
+        $date_to = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date_to)
+            && checkdate(
+                (int) substr($date_to, 5, 2),
+                (int) substr($date_to, 8, 2),
+                (int) substr($date_to, 0, 4)
+            ) ? $date_to : '';
+
+        if ($date_from !== '' && $date_to !== '' && $date_from > $date_to) {
+            $date_from = '';
+            $date_to = '';
+        }
+
+        $repository = new BookingRepository();
+
+        $summary = $repository->getReportSummary($date_from, $date_to);
+
+        $bookings = $repository->getReportBookings(
+            $date_from,
+            $date_to,
+            $status
+        );
+
+        ?>
+        <div class="wrap">
+            <h1>Booking Reports</h1>
+
+            <form method="get">
+                <input type="hidden" name="page" value="fieldflow-booking-reports">
+
+                <label>
+                    From:
+                    <input
+                        type="date"
+                        name="date_from"
+                        value="<?php echo esc_attr($date_from); ?>"
+                    >
+                </label>
+
+                <label>
+                    To:
+                    <input
+                        type="date"
+                        name="date_to"
+                        value="<?php echo esc_attr($date_to); ?>"
+                    >
+                </label>
+
+                <label>
+                    Status:
+                    <select name="status">
+                        <option value="">All statuses</option>
+
+                        <?php foreach ($allowed_statuses as $allowed_status) : ?>
+                            <option
+                                value="<?php echo esc_attr($allowed_status); ?>"
+                                <?php selected($status, $allowed_status); ?>
+                            >
+                                <?php echo esc_html(ucwords(str_replace('_', ' ', $allowed_status))); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+
+                <?php submit_button('Filter Reports', 'secondary', '', false); ?>
+            </form>
+
+            <form
+                method="get"
+                action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                style="margin-top: 12px;"
+            >
+                <input
+                    type="hidden"
+                    name="action"
+                    value="fieldflow_export_booking_report"
+                >
+
+                <input
+                    type="hidden"
+                    name="date_from"
+                    value="<?php echo esc_attr($date_from); ?>"
+                >
+
+                <input
+                    type="hidden"
+                    name="date_to"
+                    value="<?php echo esc_attr($date_to); ?>"
+                >
+
+                <input
+                    type="hidden"
+                    name="status"
+                    value="<?php echo esc_attr($status); ?>"
+                >
+
+                <?php wp_nonce_field('fieldflow_export_booking_report'); ?>
+
+                <?php submit_button('Export CSV', 'primary', 'submit', false); ?>
+            </form>
+
+            <hr>
+
+            <h2>Booking Summary</h2>
+
+            <div class="card" style="max-width: 100%; display: flex; flex-wrap: wrap; gap: 30px;">
+                <div>
+                    <h3>Total Bookings</h3>
+                    <p><?php echo esc_html($summary->total_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Pending</h3>
+                    <p><?php echo esc_html($summary->pending_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Confirmed</h3>
+                    <p><?php echo esc_html($summary->confirmed_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Assigned</h3>
+                    <p><?php echo esc_html($summary->assigned_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>In Progress</h3>
+                    <p><?php echo esc_html($summary->in_progress_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Completed</h3>
+                    <p><?php echo esc_html($summary->completed_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Cancelled</h3>
+                    <p><?php echo esc_html($summary->cancelled_bookings ?? 0); ?></p>
+                </div>
+
+                <div>
+                    <h3>Total Booking Value</h3>
+                    <p>
+                        <?php
+                        echo esc_html(
+                            'PKR ' . number_format(
+                                (float) ($summary->total_booking_value ?? 0),
+                                2
+                            )
+                        );
+                        ?>
+                    </p>
+                </div>
+            </div>
+
+            <h2>Booking Details</h2>
+
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>Booking Number</th>
+                        <th>Service</th>
+                        <th>Requested Date</th>
+                        <th>Time</th>
+                        <th>City</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (empty($bookings)) : ?>
+                        <tr>
+                            <td colspan="7">No bookings found.</td>
+                        </tr>
+                    <?php else : ?>
+                        <?php foreach ($bookings as $booking) : ?>
+                            <tr>
+                                <td>
+                                    <?php echo esc_html($booking->booking_number); ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html($booking->service_name); ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html($booking->requested_date); ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html($booking->requested_time); ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html($booking->city); ?>
+                                </td>
+                                <td>
+                                    <?php
+                                    echo esc_html(
+                                        $booking->currency_code . ' ' .
+                                        number_format((float) $booking->service_price, 2)
+                                    );
+                                    ?>
+                                </td>
+                                <td>
+                                    <?php echo esc_html(ucwords(str_replace('_', ' ', $booking->status))); ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php
+    }
+
+    /**
+     * Export booking reports as CSV.
+     */
+    public function handleExportBookingReport(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die('You do not have permission to export reports.');
+        }
+
+        check_admin_referer('fieldflow_export_booking_report');
+
+        $date_from = isset($_GET['date_from'])
+            ? sanitize_text_field(wp_unslash($_GET['date_from']))
+            : '';
+
+        $date_to = isset($_GET['date_to'])
+            ? sanitize_text_field(wp_unslash($_GET['date_to']))
+            : '';
+
+        $status = isset($_GET['status'])
+            ? sanitize_text_field(wp_unslash($_GET['status']))
+            : '';
+
+        $allowed_statuses = [
+            'pending',
+            'confirmed',
+            'assigned',
+            'in_progress',
+            'completed',
+            'cancelled',
+        ];
+
+        if (!in_array($status, $allowed_statuses, true)) {
+            $status = '';
+        }
+
+        foreach (['date_from', 'date_to'] as $date_field) {
+            $date = $$date_field;
+
+            if (
+                $date !== ''
+                && (
+                    !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+                    || !checkdate(
+                        (int) substr($date, 5, 2),
+                        (int) substr($date, 8, 2),
+                        (int) substr($date, 0, 4)
+                    )
+                )
+            ) {
+                $$date_field = '';
+            }
+        }
+
+        if ($date_from !== '' && $date_to !== '' && $date_from > $date_to) {
+            wp_die('Invalid date range.');
+        }
+
+        $repository = new BookingRepository();
+
+        $bookings = $repository->getReportBookings(
+            $date_from,
+            $date_to,
+            $status
+        );
+
+        nocache_headers();
+
+        header('Content-Type: text/csv; charset=utf-8');
+        header(
+            'Content-Disposition: attachment; filename="fieldflow-booking-report-' .
+            gmdate('Y-m-d') . '.csv"'
+        );
+
+        $output = fopen('php://output', 'w');
+
+        if ($output === false) {
+            wp_die('Unable to generate CSV export.');
+        }
+
+        // UTF-8 BOM for spreadsheet compatibility.
+        fwrite($output, "\xEF\xBB\xBF");
+
+        fputcsv($output, [
+            'Booking Number',
+            'Customer ID',
+            'Service',
+            'Requested Date',
+            'Requested Time',
+            'City',
+            'Price',
+            'Currency',
+            'Status',
+            'Created At',
+        ]);
+
+        foreach ($bookings as $booking) {
+            $row = [
+                $booking->booking_number,
+                $booking->customer_id,
+                $booking->service_name,
+                $booking->requested_date,
+                $booking->requested_time,
+                $booking->city,
+                $booking->service_price,
+                $booking->currency_code,
+                $booking->status,
+                $booking->created_at,
+            ];
+
+            // Prevent spreadsheet formula injection.
+            foreach ($row as &$value) {
+                $value = (string) $value;
+
+                if (preg_match('/^[\s\x00-\x1F]*[=+\-@]/', $value)) {
+                    $value = "'" . $value;
+                }
+            }
+
+            unset($value);
+
+            fputcsv($output, $row);
+        }
+
+        fclose($output);
+        exit;
+    }
     public function renderAddTechnician(): void
     {
         if (!current_user_can('manage_options')) {
@@ -4041,6 +4701,312 @@ final class AdminMenu
         );
 
         exit;
+    }
+
+
+    public function renderNotifications(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to access this page.', 'fieldflow'));
+        }
+
+        $repository = new NotificationRepository();
+
+        $status = isset($_GET['status'])
+            ? sanitize_key(wp_unslash($_GET['status']))
+            : '';
+
+        $type = isset($_GET['type'])
+            ? sanitize_key(wp_unslash($_GET['type']))
+            : '';
+
+        $per_page = 20;
+
+        $current_page = isset($_GET['paged'])
+            ? max(1, absint($_GET['paged']))
+            : 1;
+
+        $total_notifications = $repository->count($status, $type);
+
+        $total_pages = (int) ceil($total_notifications / $per_page);
+
+        if ($total_pages > 0 && $current_page > $total_pages) {
+            $current_page = $total_pages;
+        }
+
+        $notifications = $repository->paginate(
+            $current_page,
+            $per_page,
+            $status,
+            $type
+        );
+
+        echo '<div class="wrap">';
+        echo '<h1>Notifications</h1>';
+
+        echo '<form method="get">';
+        echo '<input type="hidden" name="page" value="fieldflow-notifications">';
+
+        echo '<select name="status">';
+        echo '<option value="">All statuses</option>';
+
+        foreach (['sent', 'failed', 'pending'] as $option) {
+            printf(
+                '<option value="%1$s" %2$s>%3$s</option>',
+                esc_attr($option),
+                selected($status, $option, false),
+                esc_html(ucfirst($option))
+            );
+        }
+
+        echo '</select> ';
+
+        echo '<select name="type">';
+        echo '<option value="">All notification types</option>';
+
+        $types = [
+            'booking_confirmation',
+            'booking_cancellation',
+            'job_completed',
+            'admin_booking_notification',
+            'technician_assignment',
+            'customer_assignment',
+        ];
+
+        foreach ($types as $option) {
+            printf(
+                '<option value="%1$s" %2$s>%3$s</option>',
+                esc_attr($option),
+                selected($type, $option, false),
+                esc_html(ucwords(str_replace('_', ' ', $option)))
+            );
+        }
+
+        echo '</select> ';
+
+        submit_button('Filter', 'secondary', 'filter_action', false);
+
+        echo ' <a class="button" href="' .
+            esc_url(admin_url('admin.php?page=fieldflow-notifications')) .
+            '">Reset</a>';
+
+        echo '</form>';
+
+        echo '<p>Total notifications: ' . esc_html((string) $total_notifications) . '</p>';
+
+        echo '<table class="widefat fixed striped">';
+        echo '<thead><tr>';
+        echo '<th>ID</th>';
+        echo '<th>Booking</th>';
+        echo '<th>Recipient</th>';
+        echo '<th>Type</th>';
+        echo '<th>Subject</th>';
+        echo '<th>Status</th>';
+        echo '<th>Error</th>';
+        echo '<th>Date</th>';
+        echo '</tr></thead><tbody>';
+
+        if (empty($notifications)) {
+            echo '<tr><td colspan="8">No notifications found.</td></tr>';
+        } else {
+            foreach ($notifications as $notification) {
+                $details_url = add_query_arg(
+                    [
+                        'page' => 'fieldflow-view-notification',
+                        'id' => absint($notification->id),
+                    ],
+                    admin_url('admin.php')
+                );
+
+                echo '<tr>';
+
+                echo '<td><a href="' . esc_url($details_url) . '">';
+                echo esc_html((string) $notification->id);
+                echo '</a></td>';
+
+                echo '<td>' . esc_html((string) ($notification->booking_id ?? '—')) . '</td>';
+                echo '<td>' . esc_html($notification->recipient_email) . '</td>';
+                echo '<td>' . esc_html(ucwords(str_replace('_', ' ', $notification->notification_type))) . '</td>';
+                echo '<td>' . esc_html($notification->subject) . '</td>';
+
+                $status_colors = [
+                    'sent' => '#00a32a',
+                    'failed' => '#d63638',
+                    'pending' => '#dba617',
+                ];
+
+                $status_color = $status_colors[$notification->status] ?? '#646970';
+
+                echo '<td>';
+                echo '<span style="display:inline-block;padding:4px 9px;border-radius:12px;color:#fff;background:' .
+                    esc_attr($status_color) . ';font-size:12px;font-weight:600;">';
+                echo esc_html(ucfirst($notification->status));
+                echo '</span>';
+                echo '</td>';
+
+                echo '<td>' . esc_html($notification->error_message ?: '—') . '</td>';
+                echo '<td>' . esc_html($notification->created_at) . '</td>';
+
+                echo '</tr>';
+            }
+        }
+
+        echo '</tbody></table>';
+
+        if ($total_pages > 1) {
+            $pagination_base = add_query_arg(
+                [
+                    'page' => 'fieldflow-notifications',
+                    'status' => $status,
+                    'type' => $type,
+                    'paged' => '%#%',
+                ],
+                admin_url('admin.php')
+            );
+
+            echo '<div style="margin-top:20px;">';
+
+            echo wp_kses_post(paginate_links([
+                'base' => $pagination_base,
+                'format' => '',
+                'current' => $current_page,
+                'total' => $total_pages,
+                'prev_text' => '&laquo; Previous',
+                'next_text' => 'Next &raquo;',
+                'type' => 'plain',
+            ]));
+
+            echo '</div>';
+        }
+
+        echo '</div>';
+    }
+
+    /**
+     * Handle notification retry requests.
+     */
+    public function handleRetryNotification(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to perform this action.', 'fieldflow'));
+        }
+
+        $notification_id = isset($_POST['notification_id'])
+            ? absint($_POST['notification_id'])
+            : 0;
+
+        if (!$notification_id) {
+            wp_die(esc_html__('Invalid notification ID.', 'fieldflow'));
+        }
+
+        check_admin_referer(
+            'fieldflow_retry_notification_' . $notification_id
+        );
+
+        $service = new NotificationService(
+            new BookingRepository(),
+            new CustomerRepository(),
+            new TechnicianRepository()
+        );
+
+        $success = $service->retryNotification($notification_id);
+
+        $redirect_url = add_query_arg(
+            [
+                'page' => 'fieldflow-view-notification',
+                'id' => $notification_id,
+                'retry' => $success ? 'success' : 'failed',
+            ],
+            admin_url('admin.php')
+        );
+
+        wp_safe_redirect($redirect_url);
+        exit;
+    }
+
+    public function renderViewNotification(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have permission to access this page.', 'fieldflow'));
+        }
+
+        $notification_id = isset($_GET['id'])
+            ? absint($_GET['id'])
+            : 0;
+
+        if (!$notification_id) {
+            wp_die(esc_html__('Invalid notification ID.', 'fieldflow'));
+        }
+
+        $repository = new NotificationRepository();
+        $notification = $repository->find($notification_id);
+
+        if (!$notification) {
+            wp_die(esc_html__('Notification not found.', 'fieldflow'));
+        }
+
+        echo '<div class="wrap">';
+        echo '<h1>Notification Details</h1>';
+
+        if (isset($_GET['retry'])) {
+            $retry_status = sanitize_key(wp_unslash($_GET['retry']));
+
+            if ($retry_status === 'success') {
+                echo '<div class="notice notice-success is-dismissible"><p>';
+                echo 'Notification retry was successful.';
+                echo '</p></div>';
+            } elseif ($retry_status === 'failed') {
+                echo '<div class="notice notice-error"><p>';
+                echo 'Notification retry failed. Check the notification logs.';
+                echo '</p></div>';
+            }
+        }
+
+        echo '<table class="widefat striped" style="max-width:900px;">';
+        echo '<tbody>';
+
+        $fields = [
+            'ID' => $notification->id,
+            'Booking ID' => $notification->booking_id ?? '—',
+            'Recipient' => $notification->recipient_email,
+            'Notification Type' => ucwords(str_replace('_', ' ', $notification->notification_type)),
+            'Subject' => $notification->subject,
+            'Status' => ucfirst($notification->status),
+            'Error Message' => $notification->error_message ?: '—',
+            'Created At' => $notification->created_at,
+        ];
+
+        foreach ($fields as $label => $value) {
+            echo '<tr>';
+            echo '<th style="width:200px;">' . esc_html($label) . '</th>';
+            echo '<td>' . esc_html((string) $value) . '</td>';
+            echo '</tr>';
+        }
+
+        echo '</tbody></table>';
+
+        if ($notification->status === 'failed') {
+            echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+
+            echo '<input type="hidden" name="action" value="fieldflow_retry_notification">';
+            echo '<input type="hidden" name="notification_id" value="' . esc_attr((string) $notification_id) . '">';
+
+            wp_nonce_field('fieldflow_retry_notification_' . $notification_id);
+
+            echo '<p>';
+            echo '<button type="submit" class="button button-primary">';
+            echo 'Retry Notification';
+            echo '</button>';
+            echo '</p>';
+
+            echo '</form>';
+        }
+
+        echo '<p><a class="button" href="' .
+            esc_url(admin_url('admin.php?page=fieldflow-notifications')) .
+            '">Back to Notifications</a></p>';
+
+        echo '</div>';
     }
 
 

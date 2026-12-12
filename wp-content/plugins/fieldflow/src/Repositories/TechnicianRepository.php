@@ -419,4 +419,117 @@ final class TechnicianRepository
         return $this->db->get_results($sql) ?: [];
     }
 
+    /**
+     * Get technician performance metrics.
+     *
+     * Date range is based on assignment date.
+     */
+    public function getPerformanceSummary(
+        string $date_from = '',
+        string $date_to = ''
+    ): array
+    {
+        $bookings_table = $this->db->prefix . 'bookings';
+        $assignments_table = $this->db->prefix . 'booking_assignments';
+
+        $date_conditions = [];
+
+        if ($date_from !== '') {
+            $date_conditions[] = $this->db->prepare(
+                'assignments.assigned_at >= %s',
+                $date_from . ' 00:00:00'
+            );
+        }
+
+        if ($date_to !== '') {
+            $date_conditions[] = $this->db->prepare(
+                'assignments.assigned_at < %s',
+                date('Y-m-d', strtotime($date_to . ' +1 day')) . ' 00:00:00'
+            );
+        }
+
+        $date_condition = '';
+
+        if ($date_conditions) {
+            $date_condition = 'AND ' . implode(' AND ', $date_conditions);
+        }
+
+        $sql = "
+            SELECT
+                technicians.id AS technician_id,
+
+                COUNT(DISTINCT bookings.id) AS total_assigned_jobs,
+
+                COUNT(DISTINCT CASE
+                    WHEN bookings.status = 'completed'
+                    AND bookings.completed_at IS NOT NULL
+                    AND assignments.assigned_at <= bookings.completed_at
+                    AND (
+                        assignments.unassigned_at IS NULL
+                        OR assignments.unassigned_at >= bookings.completed_at
+                    )
+                    THEN bookings.id
+                END) AS completed_jobs,
+
+                COUNT(DISTINCT CASE
+                    WHEN bookings.status = 'cancelled'
+                    THEN bookings.id
+                END) AS cancelled_jobs,
+
+                COUNT(DISTINCT CASE
+                    WHEN bookings.status = 'in_progress'
+                    AND assignments.unassigned_at IS NULL
+                    THEN bookings.id
+                END) AS in_progress_jobs,
+
+                ROUND(
+                    100.0 * COUNT(DISTINCT CASE
+                        WHEN bookings.status = 'completed'
+                        AND bookings.completed_at IS NOT NULL
+                        AND assignments.assigned_at <= bookings.completed_at
+                        AND (
+                            assignments.unassigned_at IS NULL
+                            OR assignments.unassigned_at >= bookings.completed_at
+                        )
+                        THEN bookings.id
+                    END) / NULLIF(COUNT(DISTINCT bookings.id), 0),
+                    2
+                ) AS completion_rate,
+
+                ROUND(
+                    AVG(
+                        CASE
+                            WHEN bookings.status = 'completed'
+                            AND bookings.completed_at IS NOT NULL
+                            AND assignments.assigned_at <= bookings.completed_at
+                            AND (
+                                assignments.unassigned_at IS NULL
+                                OR assignments.unassigned_at >= bookings.completed_at
+                            )
+                            THEN TIMESTAMPDIFF(
+                                MINUTE,
+                                assignments.assigned_at,
+                                bookings.completed_at
+                            )
+                        END
+                    ),
+                    2
+                ) AS average_completion_minutes
+
+            FROM {$this->table} AS technicians
+
+            LEFT JOIN {$assignments_table} AS assignments
+                ON assignments.technician_id = technicians.id
+                {$date_condition}
+
+            LEFT JOIN {$bookings_table} AS bookings
+                ON bookings.id = assignments.booking_id
+
+            GROUP BY technicians.id
+            ORDER BY completion_rate DESC
+        ";
+
+        return $this->db->get_results($sql) ?: [];
+    }
+
 }

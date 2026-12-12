@@ -8,15 +8,23 @@ use FieldFlow\Repositories\BookingRepository;
 use FieldFlow\Repositories\CustomerRepository;
 use FieldFlow\Repositories\CustomerAddressRepository;
 use FieldFlow\Repositories\ServiceRepository;
+use FieldFlow\Services\NotificationService;
 
 final class BookingService
 {
+    private NotificationService $notifications;
+
     public function __construct(
         private BookingRepository $bookings,
         private CustomerRepository $customers,
         private CustomerAddressRepository $addresses,
-        private ServiceRepository $services
+        private ServiceRepository $services,
+        ?NotificationService $notifications = null
     ) {
+        $this->notifications = $notifications ?? new NotificationService(
+            $this->bookings,
+            $this->customers
+        );
     }
 
     /**
@@ -269,7 +277,7 @@ final class BookingService
         return true;
     }
 
-        /**
+    /**
      * Update booking status using valid transitions.
      *
      * Returns true on success or WP_Error on failure.
@@ -317,6 +325,21 @@ final class BookingService
                 'booking_status_update_failed',
                 'The booking status could not be updated.'
             );
+        }
+
+        // Notify the customer when their booking is confirmed.
+        if ($new_status === 'confirmed') {
+            $this->notifications->sendBookingConfirmation($booking_id);
+        }
+
+        // Notify the customer when their booking is cancelled.
+        if ($new_status === 'cancelled') {
+            $this->notifications->sendBookingCancellationNotification($booking_id);
+        }
+
+        // Notify the customer when the job is completed.
+        if ($new_status === 'completed') {
+            $this->notifications->sendJobCompletedNotification($booking_id);
         }
 
         return true;

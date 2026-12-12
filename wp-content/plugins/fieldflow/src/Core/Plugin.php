@@ -119,5 +119,10 @@ final class Plugin
         );
 
         add_action('admin_post_fieldflow_create_booking', [$admin_menu, 'handleCreateBooking']);
+
+        add_action(
+            'admin_post_fieldflow_export_booking_report',
+            [$admin_menu, 'handleExportBookingReport']
+        );
     }
 }

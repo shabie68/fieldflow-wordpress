@@ -170,18 +170,28 @@ public function update(int $booking_id, array $data): bool
     /**
      * Update a booking's status.
      */
+
     public function updateStatus(int $booking_id, string $status): bool
     {
         global $wpdb;
 
+        $data = [
+            'status'     => $status,
+            'updated_at' => current_time('mysql'),
+        ];
+
+        $formats = ['%s', '%s'];
+
+        if ($status === 'completed') {
+            $data['completed_at'] = current_time('mysql');
+            $formats[] = '%s';
+        }
+
         $result = $wpdb->update(
             $this->table,
-            [
-                'status'     => $status,
-                'updated_at' => current_time('mysql'),
-            ],
+            $data,
             ['id' => $booking_id],
-            ['%s', '%s'],
+            $formats,
             ['%d']
         );
 
@@ -297,5 +307,135 @@ public function update(int $booking_id, array $data): bool
         }
 
         return (int) $wpdb->get_var($sql);
+    }
+
+    /**
+     * Get booking report summary for a requested date range.
+     */
+    public function getReportSummary(
+        string $date_from = '',
+        string $date_to = ''
+    ): object {
+        global $wpdb;
+
+        $where = ['1=1'];
+        $params = [];
+
+        if ($date_from !== '') {
+            $where[] = 'requested_date >= %s';
+            $params[] = $date_from;
+        }
+
+        if ($date_to !== '') {
+            $where[] = 'requested_date <= %s';
+            $params[] = $date_to;
+        }
+
+        $sql = "
+            SELECT
+                COUNT(*) AS total_bookings,
+
+                SUM(CASE
+                    WHEN status = 'pending' THEN 1
+                    ELSE 0
+                END) AS pending_bookings,
+
+                SUM(CASE
+                    WHEN status = 'confirmed' THEN 1
+                    ELSE 0
+                END) AS confirmed_bookings,
+
+                SUM(CASE
+                    WHEN status = 'assigned' THEN 1
+                    ELSE 0
+                END) AS assigned_bookings,
+
+                SUM(CASE
+                    WHEN status = 'in_progress' THEN 1
+                    ELSE 0
+                END) AS in_progress_bookings,
+
+                SUM(CASE
+                    WHEN status = 'completed' THEN 1
+                    ELSE 0
+                END) AS completed_bookings,
+
+                SUM(CASE
+                    WHEN status = 'cancelled' THEN 1
+                    ELSE 0
+                END) AS cancelled_bookings,
+
+                COALESCE(SUM(service_price), 0) AS total_booking_value
+
+            FROM {$this->table}
+            WHERE " . implode(' AND ', $where);
+
+        if (!empty($params)) {
+            $sql = $wpdb->prepare($sql, $params);
+        }
+
+        return $wpdb->get_row($sql) ?: (object) [];
+    }
+
+    /**
+     * Retrieve bookings for reports with date and status filters.
+     */
+    public function getReportBookings(
+        string $date_from = '',
+        string $date_to = '',
+        string $status = ''
+    ): array {
+        global $wpdb;
+
+        $where = ['1=1'];
+        $params = [];
+
+        if ($date_from !== '') {
+            $where[] = 'requested_date >= %s';
+            $params[] = $date_from;
+        }
+
+        if ($date_to !== '') {
+            $where[] = 'requested_date <= %s';
+            $params[] = $date_to;
+        }
+
+        $allowed_statuses = [
+            'pending',
+            'confirmed',
+            'assigned',
+            'in_progress',
+            'completed',
+            'cancelled',
+        ];
+
+        if (in_array($status, $allowed_statuses, true)) {
+            $where[] = 'status = %s';
+            $params[] = $status;
+        }
+
+        $sql = "
+            SELECT
+                id,
+                booking_number,
+                customer_id,
+                service_name,
+                service_price,
+                currency_code,
+                requested_date,
+                requested_time,
+                city,
+                status,
+                created_at
+            FROM {$this->table}
+            WHERE " . implode(' AND ', $where) . "
+            ORDER BY requested_date DESC, id DESC
+        ";
+
+        if (!empty($params)) {
+            $sql = $wpdb->prepare($sql, $params);
+        }
+
+        return $wpdb->get_results($sql) ?: [];
     }
 }

@@ -5,6 +5,8 @@ namespace FieldFlow\Services;
 use FieldFlow\Repositories\BookingAssignmentRepository;
 use FieldFlow\Repositories\BookingRepository;
 use FieldFlow\Repositories\TechnicianRepository;
+use FieldFlow\Repositories\CustomerRepository;
+use FieldFlow\Services\NotificationService;
 
 defined('ABSPATH') || exit;
 
@@ -177,6 +179,24 @@ final class BookingAssignmentService
                 'Could not save the technician assignment.'
             );
         }
+
+        // Notify the newly assigned technician.
+        $notification_service = new NotificationService(
+            $this->bookings,
+            new CustomerRepository(),
+            $this->technicians
+        );
+
+        $notification_service->sendTechnicianAssignmentNotification(
+            $booking_id,
+            $technician_id
+        );
+
+        // Notify the customer about the assigned technician.
+        $notification_service->sendCustomerAssignmentNotification(
+            $booking_id,
+            $technician_id
+        );
 
         return true;
     }

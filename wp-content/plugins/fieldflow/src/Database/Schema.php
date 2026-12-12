@@ -6,7 +6,7 @@ defined('ABSPATH') || exit;
 
 final class Schema
 {
-    private const DB_VERSION = '1.0.6';
+    private const DB_VERSION = '1.0.9';
 
     /**
      * Install or update the FieldFlow database schema.
@@ -25,6 +25,7 @@ final class Schema
         $bookings_table = $wpdb->prefix . 'bookings';
         $technicians_table = $wpdb->prefix . 'technicians';
         $assignments_table = $wpdb->prefix . 'booking_assignments';
+        $notifications_table = $wpdb->prefix . 'notification_logs';
 
         // Customers table.
         $customers_sql = "CREATE TABLE {$customers_table} (
@@ -129,6 +130,7 @@ final class Schema
 
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
+            completed_at datetime DEFAULT NULL,
 
             PRIMARY KEY  (id),
             UNIQUE KEY booking_number (booking_number),
@@ -156,12 +158,32 @@ final class Schema
             KEY active_assignment (booking_id, unassigned_at)
         ) {$charset_collate};";
 
+        // Notification logs table.
+        $notifications_sql = "CREATE TABLE {$notifications_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            booking_id bigint(20) unsigned DEFAULT NULL,
+            technician_id bigint(20) unsigned DEFAULT NULL,
+            recipient_email varchar(190) NOT NULL,
+            notification_type varchar(50) NOT NULL,
+            subject varchar(255) NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            error_message text DEFAULT NULL,
+            created_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            KEY booking_id (booking_id),
+            KEY technician_id (technician_id),
+            KEY notification_type (notification_type),
+            KEY status (status),
+            KEY created_at (created_at)
+        ) {$charset_collate};";
+
         dbDelta($customers_sql);
         dbDelta($addresses_sql);
         dbDelta($services_sql);
         dbDelta($technicians_sql);
         dbDelta($bookings_sql);
         dbDelta($assignments_sql);
+        dbDelta($notifications_sql);
 
 
         // Ensure customer email addresses are optional.
