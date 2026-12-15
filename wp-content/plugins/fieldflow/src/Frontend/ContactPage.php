@@ -163,10 +163,11 @@ final class ContactPage
 
                     <span class="fieldflow-eyebrow">CONTACT INFORMATION</span>
 
-                    <h2>Let's Start a Conversation</h2>
+                    <h2>We're Here to Help</h2>
 
                     <p>
-                        Reach out using the contact details below
+                        Have a question about our services or an existing
+                        booking? Reach out using the contact details below
                         or send us a message through the form.
                     </p>
 
@@ -225,7 +226,9 @@ final class ContactPage
                     <h2>Send Us a Message</h2>
 
                     <p>
-                        Fill in the form and we'll receive your enquiry.
+                        Share your question or enquiry using the form below.
+                        Please provide as much detail as possible so we can
+                        assist you.
                     </p>
 
                     <?php if ($status === 'success') : ?>

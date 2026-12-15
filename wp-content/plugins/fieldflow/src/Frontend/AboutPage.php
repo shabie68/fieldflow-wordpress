@@ -47,37 +47,20 @@ final class AboutPage
 
                     <p>
                         FieldFlow is a field service management platform
-                        designed to make service requests easier to
-                        organize and follow.
-                    </p>
-
-                    <p>
-                        Customers can explore available services, submit
-                        booking requests, provide service location details,
-                        and track their bookings through their account.
-                    </p>
-
-                    <p>
-                        Behind the scenes, service teams can manage
-                        bookings, coordinate technicians, and follow
-                        each job through its lifecycle.
+                        that brings customers and service teams together.
+                        Customers can explore services, submit booking
+                        requests, and track progress, while teams organize
+                        bookings, coordinate technicians, and manage each
+                        job from request to completion.
                     </p>
                 </div>
 
-                <div class="ff-about-highlight">
-                    <span class="ff-about-highlight-icon">✓</span>
-                    <h3>From Request to Completion</h3>
-                    <p>
-                        A connected workflow that helps bring customers,
-                        bookings, and field operations together.
-                    </p>
-
-                    <div class="ff-about-highlight-points">
-                        <span>✓ Easy service discovery</span>
-                        <span>✓ Convenient booking requests</span>
-                        <span>✓ Booking progress visibility</span>
-                        <span>✓ Organized service operations</span>
-                    </div>
+                <div class="ff-about-intro-image">
+                    <img
+                        src="<?php echo esc_url(plugins_url('assets/images/about-field-technician.png', dirname(__DIR__, 2) . '/fieldflow.php')); ?>"
+                        alt="Field technician using a tablet while working on site"
+                        loading="lazy"
+                    >
                 </div>
 
             </section>

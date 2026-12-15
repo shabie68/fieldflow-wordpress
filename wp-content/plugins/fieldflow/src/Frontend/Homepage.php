@@ -17,7 +17,7 @@ final class Homepage
     public function render(): string
     {
         $repository = new ServiceRepository();
-        $services = array_slice($repository->getActiveServices(), 0, 3);
+        $services = array_slice($repository->getActiveServices(), 0, 5);
 
         $booking_url = home_url('/book-a-service/');
 
@@ -86,11 +86,28 @@ final class Homepage
 
                 <?php if (!empty($services)) : ?>
 
+                    
                     <div class="fieldflow-home-service-grid">
 
                         <?php foreach ($services as $service) : ?>
 
                             <article class="fieldflow-home-service-card">
+
+                                <?php
+                                $service_icons = [
+                                    'AC Repair' => '❄',
+                                    'Solar Installation' => '☀',
+                                    'Electrical Repair' => '⚡',
+                                    'Plumbing Services' => '💧',
+                                    'Home Appliance Repair' => '⚙',
+                                ];
+
+                                $service_icon = $service_icons[$service->name] ?? '🔧';
+                                ?>
+
+                                <div class="fieldflow-home-service-icon" aria-hidden="true">
+                                    <?php echo esc_html($service_icon); ?>
+                                </div>
 
                                 <?php if (!empty($service->category)) : ?>
                                     <span class="fieldflow-home-service-category">
@@ -121,9 +138,8 @@ final class Homepage
 
                                     <?php if (!empty($service->estimated_duration)) : ?>
                                         <span>
-                                            <?php
-                                            echo esc_html($service->estimated_duration);
-                                            ?> minutes
+                                            <?php echo esc_html($service->estimated_duration); ?>
+                                            minutes
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -137,6 +153,7 @@ final class Homepage
                         <?php endforeach; ?>
 
                     </div>
+
 
                 <?php else : ?>
 
@@ -155,6 +172,59 @@ final class Homepage
 
             </section>
 
+            <section class="fieldflow-why-choose">
+
+                <div class="fieldflow-section-heading">
+                    <span class="fieldflow-eyebrow">THE FIELDFLOW ADVANTAGE</span>
+                    <h2>Why Choose FieldFlow?</h2>
+                    <p>
+                        A simpler way to request, schedule, and manage
+                        your service appointments.
+                    </p>
+                </div>
+
+                <div class="fieldflow-why-grid">
+
+                    <article class="fieldflow-why-card">
+                        <div class="fieldflow-why-icon">📅</div>
+                        <h3>Easy Online Booking</h3>
+                        <p>
+                            Browse available services and submit
+                            your request through a simple online form.
+                        </p>
+                    </article>
+
+                    <article class="fieldflow-why-card">
+                        <div class="fieldflow-why-icon">🕒</div>
+                        <h3>Flexible Scheduling</h3>
+                        <p>
+                            Choose a preferred date and time
+                            when submitting your service request.
+                        </p>
+                    </article>
+
+                    <article class="fieldflow-why-card">
+                        <div class="fieldflow-why-icon">💳</div>
+                        <h3>Transparent Pricing</h3>
+                        <p>
+                            View the listed base price and estimated
+                            duration before booking a service.
+                        </p>
+                    </article>
+
+                    <article class="fieldflow-why-card">
+                        <div class="fieldflow-why-icon">📍</div>
+                        <h3>Booking Status Tracking</h3>
+                        <p>
+                            Check your booking progress through
+                            your customer account.
+                        </p>
+                    </article>
+
+                </div>
+
+            </section>
+
             <section class="fieldflow-how-it-works">
 
                 <div class="fieldflow-section-heading">
@@ -168,34 +238,135 @@ final class Homepage
                 <div class="fieldflow-steps">
 
                     <article>
-                        <span>01</span>
-                        <h3>Choose a Service</h3>
+                        <div class="fieldflow-step-top">
+                            <span>01</span>
+                            <div class="fieldflow-step-icon">⌕</div>
+                        </div>
+                        <h3>Choose Your Service</h3>
                         <p>
-                            Browse available services and select
-                            the one that meets your needs.
+                            Explore our available services and select
+                            the solution that best matches your needs.
                         </p>
                     </article>
 
                     <article>
-                        <span>02</span>
-                        <h3>Book Your Appointment</h3>
+                        <div class="fieldflow-step-top">
+                            <span>02</span>
+                            <div class="fieldflow-step-icon">▦</div>
+                        </div>
+                        <h3>Schedule Your Booking</h3>
                         <p>
-                            Provide your details and choose your
-                            preferred date and time.
+                            Enter your details, select a convenient date
+                            and time, and submit your service request.
                         </p>
                     </article>
 
                     <article>
-                        <span>03</span>
+                        <div class="fieldflow-step-top">
+                            <span>03</span>
+                            <div class="fieldflow-step-icon">✓</div>
+                        </div>
                         <h3>Track Your Booking</h3>
                         <p>
-                            Follow your service request and
-                            check its progress through your account.
+                            Visit your account to follow your booking
+                            status and stay informed about its progress.
                         </p>
                     </article>
 
                 </div>
 
+            </section>
+
+            <section class="fieldflow-testimonials">
+
+                <div class="fieldflow-section-heading">
+                    <span class="fieldflow-eyebrow">CUSTOMER EXPERIENCE</span>
+                    <h2>What a Great Service Experience Looks Like</h2>
+                    <p>
+                        A simple, convenient way to request and manage
+                        the services you need.
+                    </p>
+                </div>
+
+                <div class="fieldflow-testimonial-grid">
+
+                    <article class="fieldflow-testimonial-card">
+                        <div class="fieldflow-testimonial-stars">★★★★★</div>
+                        <p>
+                            "Finding the right service and submitting
+                            a booking should be simple and convenient.
+                            FieldFlow makes that process straightforward."
+                        </p>
+                        <div class="fieldflow-testimonial-author">
+                            <div class="fieldflow-testimonial-avatar">B</div>
+                            <div>
+                                <h3>Booking Experience</h3>
+                                <span>Illustrative example</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="fieldflow-testimonial-card">
+                        <div class="fieldflow-testimonial-stars">★★★★★</div>
+                        <p>
+                            "Being able to choose a preferred date and
+                            time makes arranging a service much easier.
+                            A clear booking process saves effort."
+                        </p>
+                        <div class="fieldflow-testimonial-author">
+                            <div class="fieldflow-testimonial-avatar">S</div>
+                            <div>
+                                <h3>Scheduling Experience</h3>
+                                <span>Illustrative example</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="fieldflow-testimonial-card">
+                        <div class="fieldflow-testimonial-stars">★★★★★</div>
+                        <p>
+                            "Having a place to check booking progress
+                            makes it easier to stay informed about
+                            a service request."
+                        </p>
+                        <div class="fieldflow-testimonial-author">
+                            <div class="fieldflow-testimonial-avatar">T</div>
+                            <div>
+                                <h3>Booking Tracking</h3>
+                                <span>Illustrative example</span>
+                            </div>
+                        </div>
+                    </article>
+
+                </div>
+
+                <p class="fieldflow-testimonial-disclaimer">
+                    These are illustrative examples, not actual customer reviews.
+                </p>
+
+            </section>
+
+            <section class="fieldflow-questions-banner">
+                <div>
+                    <span class="fieldflow-eyebrow">NEED MORE INFORMATION?</span>
+                    <h2>Have Questions?</h2>
+                    <p>
+                        Find answers to common questions about our services
+                        and bookings, or get in touch with our team.
+                    </p>
+                </div>
+
+                <div class="fieldflow-questions-actions">
+                    <a href="<?php echo esc_url(home_url('/faqs/')); ?>"
+                       class="fieldflow-button">
+                        Visit FAQs
+                    </a>
+
+                    <a href="<?php echo esc_url(home_url('/contact-us/')); ?>"
+                       class="fieldflow-questions-contact">
+                        Contact Us →
+                    </a>
+                </div>
             </section>
 
             <section class="fieldflow-home-cta">
@@ -234,7 +405,15 @@ final class Homepage
             'fieldflow-frontend',
             plugins_url('../../assets/css/frontend.css', __FILE__),
             [],
-            '1.1.0'
+            '1.2.0'
+        );
+
+        wp_enqueue_script(
+            'fieldflow-homepage',
+            plugins_url('../../assets/js/homepage.js', __FILE__),
+            [],
+            '1.0.0',
+            true
         );
     }
 }

@@ -25,9 +25,11 @@
 
 .fieldflow-services {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 24px;
     margin: 35px 0 55px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .fieldflow-services::before {
@@ -111,7 +113,7 @@
 
 .fieldflow-booking-form {
     max-width: 760px;
-    margin: 45px auto;
+    margin: 45px 0;
     padding: clamp(32px, 5vw, 48px);
     border: 1px solid var(--ff-border);
     border-radius: 24px;
@@ -201,6 +203,11 @@
     font-size: 14px;
     font-weight: 700;
     position: relative;
+}
+
+.fieldflow-booking-form {
+    max-width: 760px;
+    margin: 65px auto 45px;
 }
 
 .fieldflow-booking-form label::before {
@@ -629,9 +636,22 @@
 
 /* Customer Booking History */
 
+/* =========================================
+   CUSTOMER BOOKING DASHBOARD
+========================================= */
+
 .fieldflow-customer-bookings {
-    margin: 40px 0;
+    width: 100%;
+    max-width: 1100px;
+    margin: 55px auto;
     color: var(--ff-text);
+    box-sizing: border-box;
+}
+
+.fieldflow-customer-bookings *,
+.fieldflow-customer-bookings *::before,
+.fieldflow-customer-bookings *::after {
+    box-sizing: border-box;
 }
 
 .fieldflow-bookings-header {
@@ -644,33 +664,143 @@
 
 .fieldflow-bookings-header h2 {
     margin: 0 0 8px;
-    font-size: 30px;
+    font-size: 32px;
     font-weight: 800;
+    line-height: 1.2;
 }
 
 .fieldflow-bookings-header p {
     margin: 0;
     color: var(--ff-muted);
+    font-size: 15px;
 }
 
 .fieldflow-bookings-count {
     padding: 9px 16px;
+    border: 1px solid #dce8fa;
     border-radius: 30px;
     background: #edf4ff;
     color: var(--ff-primary);
     font-size: 13px;
     font-weight: 700;
+    white-space: nowrap;
 }
+
+/* Summary cards */
+
+.fieldflow-bookings-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 32px;
+}
+
+.fieldflow-summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 115px;
+    padding: 22px 24px;
+    border: 1px solid var(--ff-border);
+    border-radius: 14px;
+    background: var(--ff-surface);
+    box-shadow: 0 4px 16px rgba(23, 45, 85, 0.035);
+}
+
+.fieldflow-summary-card span {
+    color: var(--ff-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fieldflow-summary-card strong {
+    color: var(--ff-text);
+    font-size: 29px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+/* Filters and booking action */
+
+.fieldflow-bookings-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 22px;
+}
+
+.fieldflow-booking-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.fieldflow-booking-filters a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 39px;
+    padding: 9px 16px;
+    border: 1px solid var(--ff-border);
+    border-radius: 8px;
+    background: var(--ff-surface);
+    color: var(--ff-muted);
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.fieldflow-booking-filters a:hover {
+    border-color: var(--ff-primary);
+    color: var(--ff-primary);
+}
+
+.fieldflow-booking-filters a.active {
+    border-color: var(--ff-primary);
+    background: var(--ff-primary);
+    color: #ffffff;
+}
+
+.fieldflow-book-another {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 11px 18px;
+    border-radius: 8px;
+    background: var(--ff-primary);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.fieldflow-book-another:hover {
+    background: var(--ff-primary-dark, #0868b4);
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+/* Booking cards */
 
 .fieldflow-bookings-list {
     display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: 20px;
 }
 
 .fieldflow-booking-card {
-    padding: 25px;
+    width: 100%;
+    max-width: 540px;
+    padding: 23px;
     border: 1px solid var(--ff-border);
-    border-radius: 16px;
+    border-radius: 14px;
     background: var(--ff-surface);
     box-shadow: 0 5px 20px rgba(23, 45, 85, 0.045);
 }
@@ -679,8 +809,8 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 15px;
-    padding-bottom: 20px;
+    gap: 14px;
+    padding-bottom: 18px;
     border-bottom: 1px solid var(--ff-border);
 }
 
@@ -688,21 +818,23 @@
     color: var(--ff-muted);
     font-size: 12px;
     font-weight: 700;
+    letter-spacing: 0.2px;
 }
 
 .fieldflow-booking-card-header h3 {
     margin: 7px 0 0;
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 750;
+    line-height: 1.4;
 }
 
 .fieldflow-booking-status {
     display: inline-block;
-    padding: 7px 13px;
+    padding: 7px 11px;
     border-radius: 30px;
     background: #edf4ff;
     color: var(--ff-primary);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -724,8 +856,8 @@
 
 .fieldflow-booking-card-details {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 14px;
     padding-top: 20px;
 }
 
@@ -733,6 +865,7 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
+    min-width: 0;
 }
 
 .fieldflow-booking-card-details span {
@@ -741,9 +874,124 @@
 }
 
 .fieldflow-booking-card-details strong {
+    color: var(--ff-text);
     font-size: 14px;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
+
+/* Booking card details link */
+
+.fieldflow-booking-card-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid var(--ff-border);
+}
+
+.fieldflow-booking-card-footer a {
+    color: var(--ff-primary);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.fieldflow-booking-card-footer a:hover {
+    text-decoration: underline;
+}
+
+/* Customer booking detail view */
+
+.fieldflow-booking-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 28px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--ff-border);
+}
+
+.fieldflow-booking-back {
+    display: inline-block;
+    margin-bottom: 16px;
+    color: var(--ff-primary);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.fieldflow-booking-back:hover {
+    text-decoration: underline;
+}
+
+.fieldflow-booking-detail-header h2 {
+    margin: 0 0 9px;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.fieldflow-booking-detail-header p {
+    margin: 0;
+    color: var(--ff-muted);
+    font-size: 14px;
+}
+
+.fieldflow-booking-detail-header p strong {
+    color: var(--ff-text);
+}
+
+.fieldflow-booking-detail-section {
+    margin-bottom: 20px;
+    padding: 25px;
+    border: 1px solid var(--ff-border);
+    border-radius: 14px;
+    background: var(--ff-surface);
+    box-shadow: 0 4px 16px rgba(23, 45, 85, 0.035);
+}
+
+.fieldflow-booking-detail-section h3 {
+    margin: 0 0 22px;
+    font-size: 17px;
+    font-weight: 750;
+}
+
+.fieldflow-booking-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.fieldflow-booking-detail-grid > div {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.fieldflow-booking-detail-grid span {
+    color: var(--ff-muted);
+    font-size: 12px;
+}
+
+.fieldflow-booking-detail-grid strong {
+    color: var(--ff-text);
+    font-size: 14px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.fieldflow-booking-detail-section > p {
+    margin: 0;
+    color: var(--ff-text);
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+/* Pagination */
 
 .fieldflow-bookings-pagination {
     display: flex;
@@ -768,25 +1016,87 @@
     color: var(--ff-muted);
 }
 
-@media (max-width: 600px) {
+/* Responsive dashboard */
+
+@media (max-width: 900px) {
+    .fieldflow-bookings-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .fieldflow-book-another {
+        align-self: flex-start;
+    }
+}
+
+@media (max-width: 650px) {
+    .fieldflow-customer-bookings {
+        margin: 35px auto;
+    }
+
     .fieldflow-bookings-header {
         align-items: flex-start;
         flex-direction: column;
+        gap: 14px;
+    }
+
+    .fieldflow-bookings-header h2 {
+        font-size: 27px;
+    }
+
+    .fieldflow-bookings-summary {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-bottom: 25px;
+    }
+
+    .fieldflow-summary-card {
+        min-height: auto;
+        padding: 17px 20px;
+        gap: 9px;
+    }
+
+    .fieldflow-summary-card strong {
+        font-size: 25px;
+    }
+
+    .fieldflow-bookings-list {
+        grid-template-columns: 1fr;
+    }
+
+    .fieldflow-booking-card {
+        max-width: 100%;
+        padding: 19px;
     }
 
     .fieldflow-booking-card-header {
         flex-direction: column;
     }
 
-    .fieldflow-booking-card-details {
-        grid-template-columns: 1fr 1fr;
-    }
-
     .fieldflow-bookings-pagination {
         gap: 12px;
         flex-wrap: wrap;
     }
+
+        .fieldflow-booking-detail-header {
+        flex-direction: column;
+        gap: 14px;
+    }
+
+    .fieldflow-booking-detail-header h2 {
+        font-size: 26px;
+    }
+
+    .fieldflow-booking-detail-section {
+        padding: 19px;
+    }
+
+    .fieldflow-booking-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
 }
+
 
 
 /* =========================================
@@ -1697,36 +2007,141 @@ body .wp-site-blocks > footer {
 }
 
 .ff-about-hero {
-    padding: 85px 24px;
-    background: #f1f6ff;
+    position: relative;
+    overflow: hidden;
+    padding: 105px 24px 100px;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(23, 105, 224, .10), transparent 28%),
+        radial-gradient(circle at 85% 80%, rgba(23, 105, 224, .09), transparent 30%),
+        linear-gradient(135deg, #f5f8ff 0%, #edf4ff 55%, #ffffff 100%);
     text-align: center;
 }
 
+.ff-about-hero::before,
+.ff-about-hero::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(23, 105, 224, .10);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.ff-about-hero::before {
+    width: 300px;
+    height: 300px;
+    top: -190px;
+    left: -90px;
+}
+
+.ff-about-hero::after {
+    width: 390px;
+    height: 390px;
+    right: -170px;
+    bottom: -270px;
+}
+
+.ff-about-hero > * {
+    position: relative;
+    z-index: 1;
+}
+
 .ff-about-hero h1 {
-    max-width: 800px;
-    margin: 18px auto;
-    color: #17243a;
-    font-size: clamp(36px, 5vw, 53px);
-    line-height: 1.15;
-    font-weight: 800;
+    max-width: 850px;
+    margin: 20px auto;
+    color: #14233b;
+    font-size: clamp(40px, 5.5vw, 62px);
+    line-height: 1.1;
+    letter-spacing: -2px;
+    font-weight: 850;
 }
 
 .ff-about-hero p {
-    max-width: 700px;
-    margin: 0 auto 28px;
-    color: #64748b;
+    max-width: 720px;
+    margin: 0 auto 32px;
+    color: #5d6d85;
     font-size: 17px;
-    line-height: 1.8;
+    line-height: 1.9;
+}
+
+.ff-about-hero .fieldflow-button {
+    min-height: 50px;
+    padding: 15px 26px;
+    border-radius: 10px;
+    box-shadow: 0 9px 22px rgba(23, 105, 224, .18);
+    transition: transform .25s ease, box-shadow .25s ease;
+}
+
+.ff-about-hero .fieldflow-button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 13px 28px rgba(23, 105, 224, .25);
+}
+
+@media (max-width: 600px) {
+    .ff-about-hero {
+        padding: 70px 20px;
+    }
+
+    .ff-about-hero h1 {
+        font-size: clamp(36px, 10vw, 46px);
+        letter-spacing: -1.3px;
+    }
+
+    .ff-about-hero p {
+        font-size: 15px;
+    }
 }
 
 .ff-about-intro {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 85px 30px;
+    padding: 100px 30px;
     display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
+    grid-template-columns: 1.15fr 0.85fr;
     align-items: center;
-    gap: 65px;
+    gap: 75px;
+}
+
+.ff-about-intro-content h2 {
+    max-width: 600px;
+    margin: 16px 0 24px;
+    color: #17243a;
+    font-size: clamp(32px, 4vw, 42px);
+    line-height: 1.2;
+    letter-spacing: -1px;
+    font-weight: 800;
+}
+
+.ff-about-intro-content p {
+    max-width: 620px;
+    color: #64748b;
+    font-size: 15px;
+    line-height: 1.95;
+}
+
+.ff-about-intro-content p + p {
+    margin-top: 16px;
+}
+
+.ff-about-intro-image {
+    width: 100%;
+    min-width: 0;
+    position: relative;
+}
+
+.ff-about-intro-image img {
+    display: block;
+    width: 100%;
+    height: 430px;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 22px;
+    box-shadow: 0 20px 48px rgba(20, 40, 80, .14);
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.ff-about-intro-image img:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 26px 55px rgba(20, 40, 80, .18);
 }
 
 .ff-about-intro-content h2,
@@ -1738,32 +2153,69 @@ body .wp-site-blocks > footer {
     font-weight: 800;
 }
 
-.ff-about-intro-content p,
+.ff-about-mission h2 {
+    color: #ffffff;
+    font-size: clamp(32px, 4.5vw, 44px);
+    line-height: 1.2;
+    letter-spacing: -1px;
+}
+
+.ff-about-mission .fieldflow-eyebrow {
+    color: #d7e7ff;
+}
+
 .ff-about-mission p {
+    max-width: 650px;
+    margin: 0 auto;
+    color: #e7f0ff;
+    font-size: 16px;
+    line-height: 1.9;
+}
+
+.ff-about-intro-content p {
     color: #64748b;
     font-size: 15px;
     line-height: 1.9;
 }
 
 .ff-about-highlight {
-    padding: 35px;
-    border: 1px solid #e5edf8;
-    border-radius: 18px;
-    background: #ffffff;
-    box-shadow: 0 12px 35px rgba(20, 40, 80, .06);
+    position: relative;
+    overflow: hidden;
+    padding: 38px;
+    border: 1px solid #e1eafa;
+    border-radius: 22px;
+    background: linear-gradient(145deg, #ffffff 0%, #f7faff 100%);
+    box-shadow: 0 18px 48px rgba(20, 40, 80, .09);
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.ff-about-highlight::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 5px;
+    background: linear-gradient(90deg, #1769e0, #70a9ff);
+}
+
+.ff-about-highlight:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 24px 55px rgba(20, 40, 80, .13);
 }
 
 .ff-about-highlight-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 13px;
-    background: #eaf2ff;
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #eaf2ff, #dceaff);
     color: #1769e0;
-    font-size: 25px;
+    font-size: 26px;
     font-weight: 800;
+    box-shadow: 0 6px 16px rgba(23, 105, 224, .10);
 }
 
 .ff-about-highlight h3 {
@@ -1797,12 +2249,39 @@ body .wp-site-blocks > footer {
 }
 
 .ff-about-mission {
-    padding: 75px 30px;
-    background: #f1f6ff;
+    position: relative;
+    overflow: hidden;
+    padding: 95px 30px;
+    background: linear-gradient(120deg, #104eae 0%, #1769e0 55%, #3185f5 100%);
     text-align: center;
 }
 
+.ff-about-mission::before,
+.ff-about-mission::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(255, 255, 255, .15);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.ff-about-mission::before {
+    width: 360px;
+    height: 360px;
+    top: -220px;
+    left: -100px;
+}
+
+.ff-about-mission::after {
+    width: 460px;
+    height: 460px;
+    right: -170px;
+    bottom: -300px;
+}
+
 .ff-about-mission > div {
+    position: relative;
+    z-index: 1;
     max-width: 760px;
     margin: 0 auto;
 }
@@ -1826,12 +2305,18 @@ body .wp-site-blocks > footer {
 .ff-about-section-heading h2 {
     margin: 13px 0;
     color: #17243a;
-    font-size: 34px;
+    font-size: clamp(32px, 4vw, 42px);
+    line-height: 1.2;
+    letter-spacing: -1px;
     font-weight: 800;
 }
 
 .ff-about-section-heading p {
+    max-width: 650px;
+    margin: 0 auto;
     color: #64748b;
+    font-size: 15px;
+    line-height: 1.8;
 }
 
 .ff-about-value-grid {
@@ -1841,34 +2326,59 @@ body .wp-site-blocks > footer {
 }
 
 .ff-about-value-grid article {
-    padding: 28px;
-    border: 1px solid #e6edf6;
-    border-radius: 15px;
-    background: #ffffff;
+    position: relative;
+    overflow: hidden;
+    padding: 30px;
+    border: 1px solid #e3ebf7;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #ffffff 0%, #f9fbff 100%);
+    box-shadow: 0 8px 25px rgba(23, 55, 100, .045);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.ff-about-value-grid article:hover {
+    transform: translateY(-6px);
+    border-color: #c7dcff;
+    box-shadow: 0 16px 35px rgba(23, 105, 224, .12);
 }
 
 .ff-about-value-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    height: 48px;
+    padding: 0 12px;
+    border: 1px solid #dceaff;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #eaf2ff, #dceaff);
     color: #1769e0;
     font-size: 14px;
     font-weight: 800;
 }
 
 .ff-about-value-grid h3 {
-    margin: 18px 0 10px;
+    margin: 20px 0 10px;
     color: #17243a;
-    font-size: 19px;
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 750;
 }
 
 .ff-about-value-grid p,
 .ff-about-process-grid p {
     color: #64748b;
     font-size: 14px;
-    line-height: 1.8;
+    line-height: 1.85;
 }
 
-.ff-about-process {
+.ff-about-value-grid p {
+    margin-bottom: 0;
+}
+
+.ff-about-process-grid article {
     max-width: none;
-    background: #f7f9fc;
+    background: linear-gradient(180deg, #f5f8ff 0%, #ffffff 100%);
 }
 
 .ff-about-process-grid {
@@ -1880,42 +2390,103 @@ body .wp-site-blocks > footer {
 }
 
 .ff-about-process-grid article {
-    padding: 25px;
-    background: #ffffff;
-    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+    padding: 30px;
+    border: 1px solid #e3ebf7;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #ffffff 0%, #f9fbff 100%);
+    box-shadow: 0 8px 25px rgba(23, 55, 100, .045);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.ff-about-process-grid article:hover {
+    transform: translateY(-6px);
+    border-color: #c7dcff;
+    box-shadow: 0 16px 35px rgba(23, 105, 224, .12);
 }
 
 .ff-about-process-grid article > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 50px;
+    height: 50px;
+    border: 1px solid #dceaff;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #eaf2ff, #dceaff);
     color: #1769e0;
-    font-size: 25px;
+    font-size: 20px;
     font-weight: 800;
 }
 
 .ff-about-process-grid h3 {
-    margin: 16px 0 8px;
+    margin: 20px 0 10px;
     color: #17243a;
-    font-size: 19px;
+    font-size: 20px;
+    line-height: 1.35;
+    font-weight: 750;
 }
 
 .ff-about-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: calc(100% - 60px);
+    max-width: 1220px;
+    margin: 40px auto;
     padding: 65px 25px;
-    margin: 40px 30px;
     border-radius: 20px;
     background: #1769e0;
     text-align: center;
 }
 
 .ff-about-cta h2 {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto 18px;
     color: #ffffff;
-    font-size: 32px;
+    font-size: 36px;
+    line-height: 1.25;
+    font-weight: 800;
 }
 
 .ff-about-cta p {
-    margin-bottom: 25px;
+    width: 100%;
+    max-width: 650px;
+    margin: 0 auto 25px;
     color: #e3edff;
+    font-size: 16px;
     line-height: 1.8;
 }
 
+.ff-about-page .ff-about-cta h2 {
+    max-width: 760px;
+    margin: 0 auto 18px;
+    color: #ffffff;
+    font-size: 36px;
+    line-height: 1.25;
+    font-weight: 800;
+}
+
+.ff-about-page .ff-about-cta p {
+    max-width: 650px;
+    margin: 0 auto 25px;
+    color: #e3edff;
+    font-size: 16px;
+    line-height: 1.8;
+}
+
+.ff-about-page .ff-about-cta .fieldflow-button-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 28px;
+    border-radius: 10px;
+}
 @media (max-width: 900px) {
     .ff-about-intro {
         grid-template-columns: 1fr;
@@ -1944,6 +2515,15 @@ body .wp-site-blocks > footer {
         padding: 55px 20px;
     }
 
+    .ff-about-intro {
+        grid-template-columns: 1fr;
+        gap: 30px;
+    }
+
+    .ff-about-intro-image img {
+        height: 300px;
+    }
+
     .ff-about-intro-content h2,
     .ff-about-mission h2 {
         font-size: 29px;
@@ -1954,9 +2534,14 @@ body .wp-site-blocks > footer {
         grid-template-columns: 1fr;
     }
 
-    .ff-about-cta {
-        margin: 25px 15px;
+    .ff-about-page .ff-about-cta {
+        width: calc(100% - 30px);
+        margin: 25px auto;
         padding: 45px 20px;
+    }
+
+    .ff-about-page .ff-about-cta h2 {
+        font-size: 29px;
     }
 }
 
@@ -2047,6 +2632,17 @@ body .wp-site-blocks > footer {
     display: none;
 }
 
+.ff-faq-item summary,
+.ff-faq-item summary:hover,
+.ff-faq-item summary:focus,
+.ff-faq-question {
+    text-decoration: none !important;
+}
+
+.ff-faq-item summary {
+    border-bottom: none !important;
+}
+
 .ff-faq-question {
     color: #17243a;
     font-size: 15px;
@@ -2084,6 +2680,15 @@ body .wp-site-blocks > footer {
 
 .ff-faq-item[open] {
     border-color: #cbdcf7;
+}
+
+.ff-faq-item[open] summary,
+.ff-faq-item[open] summary:hover,
+.ff-faq-item[open] summary:focus,
+.ff-faq-item[open] .ff-faq-question {
+    text-decoration: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
 }
 
 .ff-faq-answer {
@@ -2213,6 +2818,11 @@ body .wp-site-blocks > footer {
 
 .ff-contact-info {
     padding-top: 15px;
+    padding: 30px;
+    border: 1px solid #e5edf8;
+    border-radius: 18px;
+    background: #f8faff;
+    box-shadow: 0 12px 35px rgba(20, 40, 80, .035);
 }
 
 .ff-contact-info h2,
@@ -2242,13 +2852,20 @@ body .wp-site-blocks > footer {
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 43px;
-    height: 43px;
-    border-radius: 12px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid #dce9ff;
+    border-radius: 13px;
     background: #eaf2ff;
     color: #1769e0;
     font-size: 19px;
     font-weight: 800;
+    transition: background .25s ease, transform .25s ease;
+}
+
+.ff-contact-detail:hover .ff-contact-detail-icon {
+    background: #dceaff;
+    transform: translateY(-2px);
 }
 
 .ff-contact-detail div {
@@ -2310,20 +2927,26 @@ body .wp-site-blocks > footer {
 .ff-contact-field textarea {
     width: 100%;
     box-sizing: border-box;
-    padding: 13px 15px;
+    padding: 14px 16px;
     border: 1px solid #dce5f0;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #ffffff;
     color: #17243a;
     font: inherit;
     font-size: 14px;
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+.ff-contact-field input:hover,
+.ff-contact-field textarea:hover {
+    border-color: #b7cbea;
 }
 
 .ff-contact-field input:focus,
 .ff-contact-field textarea:focus {
     outline: none;
     border-color: #1769e0;
-    box-shadow: 0 0 0 3px rgba(23, 105, 224, .10);
+    box-shadow: 0 0 0 4px rgba(23, 105, 224, .10);
 }
 
 .ff-contact-field textarea {
@@ -2335,6 +2958,18 @@ body .wp-site-blocks > footer {
     align-self: flex-start;
     border: 0;
     cursor: pointer;
+}
+
+.ff-contact-form .fieldflow-button {
+    transition:
+        transform .25s ease,
+        box-shadow .25s ease,
+        background .25s ease;
+}
+
+.ff-contact-form .fieldflow-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(23, 105, 224, .18);
 }
 
 .ff-contact-notice {
@@ -2394,5 +3029,1028 @@ body .wp-site-blocks > footer {
     .ff-contact-info h2,
     .ff-contact-form-card h2 {
         font-size: 25px;
+    }
+}
+
+
+
+/* =========================================
+   FIELDFLOW HOMEPAGE ANIMATIONS
+========================================= */
+
+@keyframes ff-hero-enter {
+    from {
+        opacity: 0;
+        transform: translateY(28px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes ff-hero-float {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-12px);
+    }
+}
+
+@keyframes ff-hero-glow {
+    0%, 100% {
+        opacity: .45;
+        transform: scale(1);
+    }
+    50% {
+        opacity: .8;
+        transform: scale(1.12);
+    }
+}
+
+.fieldflow-hero {
+    position: relative;
+    isolation: isolate;
+}
+
+.fieldflow-hero::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 300px;
+    height: 300px;
+    top: -120px;
+    right: 10%;
+    border-radius: 50%;
+    background: rgba(120, 185, 255, .2);
+    filter: blur(45px);
+    animation: ff-hero-glow 7s ease-in-out infinite;
+}
+
+.fieldflow-hero-content {
+    animation: ff-hero-enter .8s ease both;
+}
+
+.fieldflow-hero-visual {
+    animation: ff-hero-enter 1s .2s ease both;
+}
+
+.fieldflow-hero-card {
+    animation: ff-hero-float 5s ease-in-out infinite;
+    transition: box-shadow .3s ease;
+}
+
+.fieldflow-hero-card:hover {
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .25);
+}
+
+.fieldflow-homepage .fieldflow-button,
+.fieldflow-homepage .fieldflow-button-secondary {
+    transition:
+        transform .25s ease,
+        box-shadow .25s ease,
+        background .25s ease;
+}
+
+.fieldflow-homepage .fieldflow-button:hover,
+.fieldflow-homepage .fieldflow-button-secondary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .15);
+}
+
+/* Scroll reveal */
+
+.ff-motion-ready .fieldflow-section-heading,
+.ff-motion-ready .fieldflow-home-service-card,
+.ff-motion-ready .fieldflow-steps article,
+.ff-motion-ready .fieldflow-home-cta {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+        opacity .65s ease,
+        transform .65s ease;
+    transition-delay: var(--ff-reveal-delay, 0ms);
+}
+
+.ff-motion-ready .ff-is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Service cards */
+
+.fieldflow-home-service-card {
+    position: relative;
+    overflow: hidden;
+}
+
+.fieldflow-home-service-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, #1769e0, #67b4ff);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .35s ease;
+}
+
+.fieldflow-home-service-card:hover::before {
+    transform: scaleX(1);
+}
+
+.fieldflow-home-service-card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 20px 40px rgba(23, 45, 85, .12);
+}
+
+.fieldflow-home-service-card > a {
+    transition: color .2s ease, transform .2s ease;
+}
+
+.fieldflow-home-service-card > a:hover {
+    transform: translateX(4px);
+}
+
+/* Workflow cards */
+
+.fieldflow-steps article {
+    transition:
+        transform .3s ease,
+        box-shadow .3s ease;
+}
+
+.fieldflow-steps article:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 35px rgba(23, 45, 85, .09);
+}
+
+.fieldflow-steps article > span {
+    transition:
+        transform .3s ease,
+        background .3s ease;
+}
+
+.fieldflow-steps article:hover > span {
+    transform: rotate(-6deg) scale(1.08);
+    background: #dceaff;
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .fieldflow-homepage *,
+    .fieldflow-homepage *::before,
+    .fieldflow-homepage *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Mobile animation adjustments */
+
+@media (max-width: 600px) {
+    .fieldflow-hero::before {
+        width: 180px;
+        height: 180px;
+    }
+
+    .fieldflow-hero-card {
+        animation-duration: 6s;
+    }
+}
+
+
+
+/* Homepage service icons */
+
+.fieldflow-home-service-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 22px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #edf5ff, #dceaff);
+    color: #1769e0;
+    font-size: 29px;
+    line-height: 1;
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.fieldflow-home-service-card:hover .fieldflow-home-service-icon {
+    transform: translateY(-4px) rotate(-5deg);
+    box-shadow: 0 8px 20px rgba(23, 105, 224, .15);
+}
+
+
+/* Why Choose FieldFlow section */
+
+.fieldflow-why-choose {
+    padding: 75px 0;
+}
+
+.fieldflow-why-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.fieldflow-why-card {
+    padding: 28px 24px;
+    border: 1px solid var(--ff-border);
+    border-radius: 17px;
+    background: #fff;
+    box-shadow: 0 7px 25px rgba(23, 45, 85, .045);
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.fieldflow-why-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 18px 38px rgba(23, 45, 85, .11);
+}
+
+.fieldflow-why-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 22px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #edf5ff, #dceaff);
+    font-size: 27px;
+}
+
+.fieldflow-why-card h3 {
+    margin: 0 0 12px;
+    color: var(--ff-text);
+    font-size: 18px;
+}
+
+.fieldflow-why-card p {
+    margin: 0;
+    color: var(--ff-muted);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+@media (max-width: 900px) {
+    .fieldflow-why-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .fieldflow-why-choose {
+        padding: 50px 0;
+    }
+
+    .fieldflow-why-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* How It Works – enhanced workflow cards */
+
+.fieldflow-step-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.fieldflow-steps article > .fieldflow-step-top > span {
+    margin-bottom: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #1769e0;
+    color: #fff;
+    font-size: 14px;
+    box-shadow: 0 6px 16px rgba(23, 105, 224, .2);
+}
+
+.fieldflow-step-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 17px;
+    background: linear-gradient(135deg, #edf5ff, #dceaff);
+    color: #1769e0;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.fieldflow-steps article {
+    min-height: 220px;
+    padding: 30px;
+    border: 1px solid #e3eaf5;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 8px 25px rgba(23, 45, 85, .045);
+}
+
+.fieldflow-steps article h3 {
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -.3px;
+}
+
+.fieldflow-steps article p {
+    font-size: 14px;
+    line-height: 1.85;
+}
+
+.fieldflow-steps article:hover .fieldflow-step-icon {
+    transform: translateY(-4px) rotate(-5deg);
+    background: #dceaff;
+}
+
+.fieldflow-step-icon {
+    transition: transform .3s ease, background .3s ease;
+}
+
+
+/* Fix How It Works reveal and hover animation conflict */
+
+.ff-motion-ready .fieldflow-steps article.ff-is-visible {
+    opacity: 1 !important;
+    transform: translateY(0) !important;
+}
+
+.fieldflow-steps article:hover {
+    transform: translateY(-6px);
+}
+
+
+.fieldflow-steps article {
+    opacity: 1;
+    visibility: visible;
+}
+
+
+/* =========================================
+   HOMEPAGE CUSTOMER TESTIMONIALS
+========================================= */
+
+.fieldflow-testimonials {
+    padding: 80px 0;
+}
+
+.fieldflow-testimonial-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.fieldflow-testimonial-card {
+    padding: 30px;
+    border: 1px solid #e5ebf5;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(23, 45, 85, .055);
+    transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.fieldflow-testimonial-card:hover {
+    transform: translateY(-7px);
+    box-shadow: 0 18px 38px rgba(23, 45, 85, .11);
+}
+
+.fieldflow-testimonial-stars {
+    margin-bottom: 20px;
+    color: #f5a623;
+    font-size: 20px;
+    letter-spacing: 4px;
+}
+
+.fieldflow-testimonial-card > p {
+    min-height: 120px;
+    margin: 0 0 25px;
+    color: #58677e;
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.fieldflow-testimonial-author {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding-top: 20px;
+    border-top: 1px solid #edf0f5;
+}
+
+.fieldflow-testimonial-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #1769e0, #67a9ff);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.fieldflow-testimonial-author h3 {
+    margin: 0 0 5px;
+    color: #17243a;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.fieldflow-testimonial-author span {
+    color: #8995a7;
+    font-size: 12px;
+}
+
+.fieldflow-testimonial-disclaimer {
+    margin: 25px 0 0;
+    color: #8995a7;
+    font-size: 12px;
+    text-align: center;
+}
+
+@media (max-width: 900px) {
+    .fieldflow-testimonial-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .fieldflow-testimonials {
+        padding: 55px 0;
+    }
+
+    .fieldflow-testimonial-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .fieldflow-testimonial-card > p {
+        min-height: auto;
+    }
+}
+
+
+/* Homepage questions banner */
+
+.fieldflow-questions-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    margin: 30px 0 65px;
+    padding: 38px 42px;
+    border: 1px solid #e1eafa;
+    border-radius: 22px;
+    background: linear-gradient(120deg, #f1f6ff, #ffffff);
+}
+
+.fieldflow-questions-banner h2 {
+    margin: 8px 0 10px;
+    color: #17243a;
+    font-size: 27px;
+    font-weight: 800;
+}
+
+.fieldflow-questions-banner p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.fieldflow-questions-actions {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-shrink: 0;
+}
+
+.fieldflow-questions-contact {
+    color: #1769e0;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.fieldflow-questions-contact:hover {
+    color: #1455b5;
+}
+
+@media (max-width: 700px) {
+    .fieldflow-questions-banner {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 30px 24px;
+    }
+
+    .fieldflow-questions-actions {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+}
+
+
+/* About Us mission paragraph contrast */
+.ff-about-mission p {
+    color: #ffffff !important;
+}
+
+/* =========================================
+   FIELDFLOW BOOK A SERVICE PAGE
+========================================= */
+
+/* =========================================
+   FIELDFLOW BOOK A SERVICE PAGE
+========================================= */
+
+body.page-id-6 .wp-block-post-content {
+    width: 100%;
+    max-width: none !important;
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+}
+
+.ff-booking-page {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+    margin: 0;
+    color: #17243a;
+    text-align: left;
+}
+
+.ff-booking-page .fieldflow-services {
+    width: 100%;
+    margin: 35px 0 55px;
+    text-align: left;
+}
+
+.ff-booking-page .fieldflow-services {
+    padding-left: 19.2px;
+    padding-right: 19.2px;
+    box-sizing: border-box;
+}
+
+.ff-booking-page .fieldflow-service,
+.ff-booking-page .fieldflow-booking-form {
+    text-align: left;
+}
+
+.ff-booking-page .fieldflow-booking-form {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+@media (max-width: 600px) {
+    .ff-booking-page {
+        width: calc(100vw - 30px);
+        margin-left: calc(50% - 50vw + 15px);
+    }
+}
+
+/* Booking page: selectable service cards */
+
+.ff-booking-page .ff-booking-intro {
+    max-width: 900px;
+    margin: 0 auto 24px;
+    text-align: center;
+}
+
+.ff-booking-page .ff-booking-intro h1 {
+    margin: 0 0 12px;
+    color: #0f172a;
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.ff-booking-page .ff-booking-intro p {
+    margin: 0;
+    color: #64748b;
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.ff-booking-page .ff-booking-service-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 20px;
+    margin: 0 auto 32px;
+    max-width: 1100px;
+}
+
+.ff-booking-page .ff-booking-service-selector::before {
+    content: none;
+}
+
+.ff-booking-page .ff-selectable-service {
+    position: relative;
+    cursor: pointer;
+    border: 2px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+    padding: 24px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.ff-booking-page .ff-selectable-service:hover,
+.ff-booking-page .ff-selectable-service:focus-visible {
+    border-color: #2563eb;
+    outline: none;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.12);
+    transform: translateY(-2px);
+}
+
+.ff-booking-page .ff-selectable-service.is-selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+}
+
+.ff-booking-page .ff-selectable-service .ff-service-check {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.ff-booking-page .ff-selectable-service h3 {
+    padding-right: 28px;
+    color: #0f172a;
+}
+
+.ff-booking-page .ff-selectable-service .fieldflow-service-category {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.ff-booking-page .ff-selectable-service .fieldflow-service-price {
+    color: #2563eb;
+}
+
+@media (max-width: 600px) {
+    .ff-booking-page .ff-booking-service-selector {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .ff-booking-page .ff-selectable-service {
+        padding: 20px;
+    }
+}
+
+
+/* =========================================
+   FieldFlow: Multi-step booking form
+========================================= */
+
+.ff-booking-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.ff-booking-header h2 {
+    color: #0f172a;
+    font-size: 28px;
+    font-weight: 800;
+    margin: 0 0 8px;
+}
+
+.ff-booking-header p {
+    color: #64748b;
+    margin: 0;
+    font-size: 15px;
+}
+
+.ff-booking-progress {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0 auto 36px;
+    max-width: 760px;
+}
+
+.ff-progress-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    text-align: center;
+    color: #94a3b8;
+}
+
+.ff-progress-step span {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 2px solid #cbd5e1;
+    border-radius: 50%;
+    background: #fff;
+    font-weight: 700;
+    transition: .2s ease;
+}
+
+.ff-progress-step small {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ff-progress-step.is-active {
+    color: #2563eb;
+}
+
+.ff-progress-step.is-active span {
+    color: #fff;
+    border-color: #2563eb;
+    background: #2563eb;
+}
+
+.ff-progress-step.is-completed {
+    color: #16a34a;
+}
+
+.ff-progress-step.is-completed span {
+    color: #fff;
+    border-color: #16a34a;
+    background: #16a34a;
+}
+
+.ff-booking-step {
+    display: none;
+}
+
+.ff-booking-step.is-active {
+    display: block;
+    animation: ff-step-appear .25s ease;
+}
+
+@keyframes ff-step-appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.ff-step-heading {
+    margin-bottom: 26px;
+}
+
+.ff-step-heading h3 {
+    color: #0f172a;
+    font-size: 23px;
+    font-weight: 750;
+    margin: 0 0 8px;
+}
+
+.ff-step-heading p {
+    color: #64748b;
+    font-size: 14px;
+    margin: 0;
+}
+
+.ff-booking-step .form-section {
+    margin-bottom: 24px;
+}
+
+.ff-booking-step .section-title {
+    color: #0f172a;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
+
+.ff-step-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-top: 30px;
+}
+
+.ff-step-actions button {
+    min-height: 48px;
+    padding: 12px 24px;
+    border: 1px solid #2563eb;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.ff-step-actions button:hover {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+.ff-step-actions .ff-booking-back {
+    background: #fff;
+    color: #334155;
+    border-color: #cbd5e1;
+}
+
+.ff-step-actions .ff-booking-back:hover {
+    background: #f1f5f9;
+}
+
+.ff-booking-review {
+    display: grid;
+    gap: 16px;
+}
+
+.ff-review-section {
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.ff-review-section h4 {
+    margin: 0 0 10px;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.ff-review-section p {
+    margin: 0;
+    color: #475569;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+    .ff-booking-progress {
+        gap: 4px;
+        margin-bottom: 28px;
+    }
+
+    .ff-progress-step span {
+        width: 32px;
+        height: 32px;
+        font-size: 13px;
+    }
+
+    .ff-progress-step small {
+        font-size: 10px;
+    }
+
+    .ff-booking-header h2 {
+        font-size: 23px;
+    }
+
+    .ff-step-heading h3 {
+        font-size: 20px;
+    }
+
+    .ff-step-actions {
+        gap: 10px;
+    }
+
+    .ff-step-actions button {
+        padding: 12px 15px;
+        font-size: 13px;
+    }
+}
+
+/* Booking form and order summary layout */
+.ff-booking-page .ff-booking-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+    gap: 28px;
+    width: 100%;
+    max-width: 1180px;
+    margin: 24px auto 55px;
+    padding: 0 19px;
+    box-sizing: border-box;
+}
+
+.ff-booking-page .ff-booking-main {
+    min-width: 0;
+}
+
+.ff-booking-page .ff-booking-main .fieldflow-booking-form {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+
+.ff-booking-summary {
+    position: sticky;
+    top: 30px;
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.ff-booking-summary h3 {
+    margin: 0 0 22px;
+    padding: 0;
+    border: 0;
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.ff-booking-summary h3::after {
+    content: none;
+}
+
+.ff-booking-summary > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.ff-booking-summary span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.ff-booking-summary strong {
+    color: #0f172a;
+    font-size: 14px;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.ff-booking-summary .ff-summary-total {
+    margin-top: 8px;
+    border-bottom: 0;
+}
+
+.ff-booking-summary .ff-summary-total strong {
+    color: #2563eb;
+    font-size: 20px;
+}
+
+.ff-summary-reassurance {
+    margin: 18px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+@media (max-width: 850px) {
+    .ff-booking-page .ff-booking-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+    }
+
+    .ff-booking-summary {
+        position: static;
+        grid-row: 1;
+    }
+}
+
+@media (max-width: 600px) {
+    .ff-booking-page .ff-booking-layout {
+        padding: 0;
+        margin-top: 16px;
+        gap: 16px;
+    }
+
+    .ff-booking-summary {
+        padding: 20px;
     }
 }

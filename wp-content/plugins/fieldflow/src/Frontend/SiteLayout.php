@@ -135,7 +135,7 @@ final class SiteLayout
             'fieldflow-frontend',
             plugins_url('../../assets/css/frontend.css', __FILE__),
             [],
-            '1.2.0'
+            '1.2.1'
         );
     }
 }

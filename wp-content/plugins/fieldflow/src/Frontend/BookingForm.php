@@ -8,6 +8,7 @@ use FieldFlow\Repositories\ServiceRepository;
 use FieldFlow\Repositories\BookingRepository;
 use FieldFlow\Services\BookingService;
 use FieldFlow\Services\NotificationService;
+use FieldFlow\Services\SettingsService;
 
 defined('ABSPATH') || exit;
 
@@ -16,6 +17,8 @@ final class BookingForm
     public function register(): void
     {
         add_shortcode('fieldflow_booking', [$this, 'render']);
+
+        add_action('wp_enqueue_scripts', [$this, 'enqueueAssets']);
 
         add_action(
             'admin_post_nopriv_fieldflow_frontend_booking',
@@ -28,15 +31,39 @@ final class BookingForm
         );
     }
 
+    public function enqueueAssets(): void
+    {
+        if (!is_singular()) {
+            return;
+        }
+
+        global $post;
+
+        if (!$post || !has_shortcode($post->post_content, 'fieldflow_booking')) {
+            return;
+        }
+
+        wp_enqueue_script(
+            'fieldflow-frontend-booking',
+            plugins_url('../../assets/js/frontend-booking.js', __FILE__),
+            [],
+            FIELDFLOW_VERSION,
+            true
+        );
+    }
+
+
     public function render(): string
     {
         $services = (new ServiceRepository())->getActiveServices();
+        $currency_code = SettingsService::get('currency_code') ?: 'PKR';
 
         if (empty($services)) {
             return '<p>No services are currently available.</p>';
         }
 
         $user_id = get_current_user_id();
+
         $customer = $user_id
             ? (new CustomerRepository())->findByUserId($user_id)
             : null;
@@ -47,127 +74,350 @@ final class BookingForm
 
         ob_start();
         ?>
-        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="fieldflow-booking-form">
+        <div class="ff-booking-layout">
+            <div class="ff-booking-main">
+                <form method="post"
+                    action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                    class="fieldflow-booking-form">
 
-            <input type="hidden" name="action" value="fieldflow_frontend_booking">
+                    <input type="hidden" name="action" value="fieldflow_frontend_booking">
 
-            <?php wp_nonce_field('fieldflow_frontend_booking', 'fieldflow_nonce'); ?>
+                    <?php wp_nonce_field('fieldflow_frontend_booking', 'fieldflow_nonce'); ?>
 
-            <h3>Book a Service</h3>
+                    <div class="ff-booking-header">
+                        <h2>Complete Your Booking</h2>
+                        <p>Follow the steps below to schedule your service.</p>
+                    </div>
 
-            <div class="form-section">
-                <div class="section-title">Service Details</div>
-                <p>
-                    <label>Service <span class="required">*</span></label>
-                    <select name="service_id" required>
-                        <option value="">Select a service</option>
-                        <?php foreach ($services as $service) : ?>
-                            <option value="<?php echo esc_attr($service->id); ?>">
-                                <?php echo esc_html($service->name); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </p>
+                    <div class="ff-booking-progress" aria-label="Booking progress">
+                        <div class="ff-progress-step is-active" data-step-indicator="1">
+                            <span>1</span>
+                            <small>Select Service</small>
+                        </div>
+                        <div class="ff-progress-step" data-step-indicator="2">
+                            <span>2</span>
+                            <small>Customer Info</small>
+                        </div>
+                        <div class="ff-progress-step" data-step-indicator="3">
+                            <span>3</span>
+                            <small>Schedule</small>
+                        </div>
+                        <div class="ff-progress-step" data-step-indicator="4">
+                            <span>4</span>
+                            <small>Review</small>
+                        </div>
+                    </div>
+
+                    <!-- Step 1: Service -->
+                    <div class="ff-booking-step is-active" data-booking-step="1">
+
+                        <div class="ff-step-heading">
+                            <h3>Select Your Service</h3>
+                            <p>Choose the service you need to get started.</p>
+                        </div>
+
+                        <div class="form-section">
+                            <div class="section-title">Service Details</div>
+
+                            <p>
+                                <label for="ff-booking-service">
+                                    Service <span class="required">*</span>
+                                </label>
+
+                                <select name="service_id" id="ff-booking-service" required>
+                                    <option value="">Select a service</option>
+
+                                    <?php foreach ($services as $service) : ?>
+                                        <option value="<?php echo esc_attr($service->id); ?>">
+                                            <?php echo esc_html($service->name); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </p>
+                        </div>
+
+                        <div class="ff-step-actions">
+                            <button type="button" class="ff-booking-next">
+                                Continue to Customer Information
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <!-- Step 2: Customer and address -->
+                    <div class="ff-booking-step" data-booking-step="2">
+
+                        <div class="ff-step-heading">
+                            <h3>Your Information</h3>
+                            <p>Tell us who you are and where the service is needed.</p>
+                        </div>
+
+                        <?php if ($customer && $customer->status === 'active') : ?>
+
+                            <input type="hidden"
+                                name="customer_id"
+                                value="<?php echo esc_attr($customer->id); ?>">
+
+                            <div class="form-section">
+                                <div class="section-title">Select Address</div>
+
+                                <p>
+                                    <label for="ff-customer-address">
+                                        Address <span class="required">*</span>
+                                    </label>
+
+                                    <select name="customer_address_id"
+                                            id="ff-customer-address"
+                                            required>
+                                        <option value="">Select an address</option>
+
+                                        <?php foreach ($addresses as $address) : ?>
+                                            <option value="<?php echo esc_attr($address->id); ?>">
+                                                <?php
+                                                echo esc_html(
+                                                    $address->label . ' - ' .
+                                                    $address->address_line_1 . ', ' .
+                                                    $address->city
+                                                );
+                                                ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </p>
+                            </div>
+
+                        <?php else : ?>
+
+                            <div class="form-section">
+                                <div class="section-title">Customer Information</div>
+
+                                <p>
+                                    <label for="ff-first-name">
+                                        First name <span class="required">*</span>
+                                    </label>
+                                    <input type="text"
+                                        id="ff-first-name"
+                                        name="first_name"
+                                        required
+                                        placeholder="Enter your first name">
+                                </p>
+
+                                <p>
+                                    <label for="ff-last-name">Last name</label>
+                                    <input type="text"
+                                        id="ff-last-name"
+                                        name="last_name"
+                                        placeholder="Enter your last name">
+                                </p>
+
+                                <p>
+                                    <label for="ff-email">
+                                        Email <span class="required">*</span>
+                                    </label>
+                                    <input type="email"
+                                        id="ff-email"
+                                        name="email"
+                                        required
+                                        placeholder="your.email@example.com">
+                                </p>
+
+                                <p>
+                                    <label for="ff-phone">
+                                        Phone <span class="required">*</span>
+                                    </label>
+                                    <input type="text"
+                                        id="ff-phone"
+                                        name="phone"
+                                        required
+                                        placeholder="+92 300 1234567">
+                                </p>
+                            </div>
+
+                            <div class="form-section">
+                                <div class="section-title">Address Information</div>
+
+                                <p>
+                                    <label for="ff-address-line">
+                                        Address <span class="required">*</span>
+                                    </label>
+                                    <input type="text"
+                                        id="ff-address-line"
+                                        name="address_line_1"
+                                        required
+                                        placeholder="Street address">
+                                </p>
+
+                                <p>
+                                    <label for="ff-city">
+                                        City <span class="required">*</span>
+                                    </label>
+                                    <input type="text"
+                                        id="ff-city"
+                                        name="city"
+                                        required
+                                        placeholder="City">
+                                </p>
+
+                                <p>
+                                    <label for="ff-country-code">
+                                        Country code <span class="required">*</span>
+                                    </label>
+                                    <input type="text"
+                                        id="ff-country-code"
+                                        name="country_code"
+                                        value="PK"
+                                        maxlength="2"
+                                        required
+                                        placeholder="PK">
+                                </p>
+                            </div>
+
+                        <?php endif; ?>
+
+                        <div class="ff-step-actions">
+                            <button type="button" class="ff-booking-back">
+                                Back
+                            </button>
+                            <button type="button" class="ff-booking-next">
+                                Continue to Schedule
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <!-- Step 3: Schedule -->
+                    <div class="ff-booking-step" data-booking-step="3">
+
+                        <div class="ff-step-heading">
+                            <h3>Schedule Your Appointment</h3>
+                            <p>Choose your preferred date and time.</p>
+                        </div>
+
+                        <div class="form-section">
+                            <div class="section-title">Preferred Schedule</div>
+
+                            <p>
+                                <label for="ff-requested-date">
+                                    Preferred date <span class="required">*</span>
+                                </label>
+                                <input type="date"
+                                    id="ff-requested-date"
+                                    name="requested_date"
+                                    min="<?php echo esc_attr(current_time('Y-m-d')); ?>"
+                                    required>
+                            </p>
+
+                            <p>
+                                <label for="ff-requested-time">Preferred time</label>
+                                <input type="time"
+                                    id="ff-requested-time"
+                                    name="requested_time">
+                            </p>
+                        </div>
+
+                        <div class="form-section">
+                            <div class="section-title">Additional Information</div>
+
+                            <p>
+                                <label for="ff-customer-notes">Additional notes</label>
+                                <textarea id="ff-customer-notes"
+                                        name="customer_notes"
+                                        placeholder="Any special instructions or notes for your service..."></textarea>
+                            </p>
+                        </div>
+
+                        <div class="ff-step-actions">
+                            <button type="button" class="ff-booking-back">
+                                Back
+                            </button>
+                            <button type="button" class="ff-booking-next">
+                                Review Booking
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <!-- Step 4: Review -->
+                    <div class="ff-booking-step" data-booking-step="4">
+
+                        <div class="ff-step-heading">
+                            <h3>Review Your Booking</h3>
+                            <p>Please check your details before confirming.</p>
+                        </div>
+
+                        <div class="ff-booking-review">
+                            <div class="ff-review-section">
+                                <h4>Selected Service</h4>
+                                <p data-review-service>Please select a service.</p>
+                            </div>
+
+                            <div class="ff-review-section">
+                                <h4>Customer and Address</h4>
+                                <p data-review-customer>Customer details will appear here.</p>
+                            </div>
+
+                            <div class="ff-review-section">
+                                <h4>Appointment</h4>
+                                <p data-review-schedule>Appointment details will appear here.</p>
+                            </div>
+                        </div>
+
+                        <div class="ff-step-actions">
+                            <button type="button" class="ff-booking-back">
+                                Back
+                            </button>
+
+                            <button type="submit">
+                                Confirm Booking
+                            </button>
+                        </div>
+
+                    </div>
+
+                </form>
             </div>
 
-            <?php if ($customer && $customer->status === 'active') : ?>
+            <aside class="ff-booking-summary"
+                aria-live="polite"
+                data-currency-code="<?php echo esc_attr($currency_code); ?>">
+                <h3>Order Summary</h3>
 
-                <input type="hidden" name="customer_id" value="<?php echo esc_attr($customer->id); ?>">
-
-                <div class="form-section">
-                    <div class="section-title">Select Address</div>
-                    <p>
-                        <label>Address <span class="required">*</span></label>
-                        <select name="customer_address_id" required>
-                            <option value="">Select an address</option>
-                            <?php foreach ($addresses as $address) : ?>
-                                <option value="<?php echo esc_attr($address->id); ?>">
-                                    <?php echo esc_html($address->label . ' - ' . $address->address_line_1 . ', ' . $address->city); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </p>
+                <div class="ff-summary-service">
+                    <span>Selected service</span>
+                    <strong data-summary-service>Select a service</strong>
                 </div>
 
-            <?php else : ?>
-
-                <div class="form-section">
-                    <div class="section-title">Customer Information</div>
-                    <p>
-                        <label>First name <span class="required">*</span></label>
-                        <input type="text" name="first_name" required placeholder="Enter your first name">
-                    </p>
-
-                    <p>
-                        <label>Last name</label>
-                        <input type="text" name="last_name" placeholder="Enter your last name">
-                    </p>
-
-                    <p>
-                        <label>Email <span class="required">*</span></label>
-                        <input type="email" name="email" required placeholder="your.email@example.com">
-                    </p>
-
-                    <p>
-                        <label>Phone <span class="required">*</span></label>
-                        <input type="text" name="phone" required placeholder="+1 (555) 123-4567">
-                    </p>
+                <div class="ff-summary-duration">
+                    <span>Estimated duration</span>
+                    <strong data-summary-duration>—</strong>
                 </div>
 
-                <div class="form-section">
-                    <div class="section-title">Address Information</div>
-                    <p>
-                        <label>Address <span class="required">*</span></label>
-                        <input type="text" name="address_line_1" required placeholder="Street address">
-                    </p>
-
-                    <p>
-                        <label>City <span class="required">*</span></label>
-                        <input type="text" name="city" required placeholder="City">
-                    </p>
-
-                    <p>
-                        <label>Country code <span class="required">*</span></label>
-                        <input type="text" name="country_code" value="PK" maxlength="2" required placeholder="PK">
-                    </p>
+                <div class="ff-summary-price">
+                    <span>Service charge</span>
+                    <strong data-summary-price>
+                        <?php echo esc_html($currency_code); ?> 0.00
+                    </strong>
                 </div>
 
-            <?php endif; ?>
+                <div class="ff-summary-total">
+                    <span>Total payable</span>
+                    <strong data-summary-total>
+                        <?php echo esc_html($currency_code); ?> 0.00
+                    </strong>
+                </div>
 
-            <div class="form-divider">
-                <span>Booking Preferences</span>
-            </div>
-
-            <div class="form-section">
-                <div class="section-title">Preferred Schedule</div>
-                <p>
-                    <label>Preferred date <span class="required">*</span></label>
-                    <input type="date" name="requested_date" min="<?php echo esc_attr(current_time('Y-m-d')); ?>" required>
+                <p class="ff-summary-reassurance">
+                    Your booking details are submitted securely.
                 </p>
-
-                <p>
-                    <label>Preferred time</label>
-                    <input type="time" name="requested_time">
-                </p>
-            </div>
-
-            <div class="form-section">
-                <div class="section-title">Additional Information</div>
-                <p>
-                    <label>Additional notes</label>
-                    <textarea name="customer_notes" placeholder="Any special instructions or notes for your service..."></textarea>
-                </p>
-            </div>
-
-            <button type="submit">Complete Booking</button>
-
-        </form>
+            </aside>
+        </div>
         <?php
 
         return (string) ob_get_clean();
     }
 
-    
+
+
     public function handleSubmission(): void
     {
         if (

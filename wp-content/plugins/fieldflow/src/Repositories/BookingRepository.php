@@ -83,6 +83,30 @@ final class BookingRepository
         return $booking ?: null;
     }
 
+        /**
+     * Find a booking belonging to a specific customer.
+     */
+    public function findByIdAndCustomerId(
+        int $booking_id,
+        int $customer_id
+    ): ?object {
+        global $wpdb;
+
+        $sql = $wpdb->prepare(
+            "SELECT *
+            FROM {$this->table}
+            WHERE id = %d
+            AND customer_id = %d
+            LIMIT 1",
+            $booking_id,
+            $customer_id
+        );
+
+        $booking = $wpdb->get_row($sql);
+
+        return $booking ?: null;
+    }
+
     /**
      * Find a booking by its unique booking number.
      */
@@ -122,13 +146,16 @@ final class BookingRepository
     }
 
 
+
+
     /**
      * Retrieve paginated bookings belonging to a customer.
      */
     public function paginateByCustomerId(
         int $customer_id,
         int $page = 1,
-        int $per_page = 10
+        int $per_page = 10,
+        string $status = ''
     ): array {
         global $wpdb;
 
@@ -136,15 +163,33 @@ final class BookingRepository
         $per_page = max(1, $per_page);
         $offset = ($page - 1) * $per_page;
 
+        $allowed_statuses = [
+            'pending',
+            'confirmed',
+            'assigned',
+            'in_progress',
+            'completed',
+            'cancelled',
+        ];
+
+        $where = 'customer_id = %d';
+        $params = [$customer_id];
+
+        if (in_array($status, $allowed_statuses, true)) {
+            $where .= ' AND status = %s';
+            $params[] = $status;
+        }
+
+        $params[] = $per_page;
+        $params[] = $offset;
+
         $sql = $wpdb->prepare(
             "SELECT *
             FROM {$this->table}
-            WHERE customer_id = %d
+            WHERE {$where}
             ORDER BY requested_date DESC, id DESC
             LIMIT %d OFFSET %d",
-            $customer_id,
-            $per_page,
-            $offset
+            $params
         );
 
         return $wpdb->get_results($sql) ?: [];
@@ -153,19 +198,65 @@ final class BookingRepository
     /**
      * Count bookings belonging to a customer.
      */
-    public function countByCustomerId(int $customer_id): int
-    {
+    public function countByCustomerId(
+        int $customer_id,
+        string $status = ''
+    ): int {
         global $wpdb;
+
+        $allowed_statuses = [
+            'pending',
+            'confirmed',
+            'assigned',
+            'in_progress',
+            'completed',
+            'cancelled',
+        ];
+
+        $where = 'customer_id = %d';
+        $params = [$customer_id];
+
+        if (in_array($status, $allowed_statuses, true)) {
+            $where .= ' AND status = %s';
+            $params[] = $status;
+        }
 
         return (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(*)
                 FROM {$this->table}
-                WHERE customer_id = %d",
-                $customer_id
+                WHERE {$where}",
+                $params
             )
         );
     }
+
+    /**
+     * Get booking summary for a specific customer.
+     */
+    public function getCustomerBookingSummary(int $customer_id): object
+    {
+        global $wpdb;
+
+        $sql = $wpdb->prepare(
+            "SELECT
+                COUNT(*) AS total_bookings,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END)
+                    AS pending_bookings,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END)
+                    AS completed_bookings
+            FROM {$this->table}
+            WHERE customer_id = %d",
+            $customer_id
+        );
+
+        return $wpdb->get_row($sql) ?: (object) [
+            'total_bookings' => 0,
+            'pending_bookings' => 0,
+            'completed_bookings' => 0,
+        ];
+    }
+
 
 
     /**

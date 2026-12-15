@@ -17,58 +17,60 @@ final class FaqPage
         $history_url = home_url('/my-bookings/');
         $contact_url = home_url('/contact-us/');
 
+        
         $faqs = [
             [
                 'category' => 'Booking',
                 'question' => 'How do I book a service?',
-                'answer' => 'Browse our available services, select the service you need, provide your contact and location details, and choose your preferred appointment date and time. Submit the form to create your booking request.',
+                'answer' => 'Visit the Services page and choose the service you need. Complete the booking form with your contact details, service location, and preferred appointment date and time. Review your information and submit your request.',
             ],
             [
                 'category' => 'Booking',
                 'question' => 'Do I need an account to book a service?',
-                'answer' => 'You can submit a booking request using the booking form. Creating or using an account also allows you to access your booking history through the My Bookings page.',
+                'answer' => 'No. You can submit a booking request without creating an account. However, using a customer account allows you to access your booking history through the My Bookings page.',
             ],
             [
                 'category' => 'Booking',
                 'question' => 'Can I choose my preferred appointment time?',
-                'answer' => 'Yes. The booking form lets you provide a requested date and time. Your request is subject to review and confirmation by the service team.',
+                'answer' => 'Yes. You can select your preferred date and time when submitting a booking request. The requested schedule is subject to review and confirmation by the service team.',
             ],
             [
                 'category' => 'Bookings',
                 'question' => 'How can I check my booking status?',
-                'answer' => 'Sign in to your customer account and visit My Bookings to see your bookings and their current statuses.',
+                'answer' => 'Sign in to your customer account and visit the My Bookings page. You can view your bookings and their latest recorded statuses there.',
             ],
             [
                 'category' => 'Bookings',
                 'question' => 'What do the different booking statuses mean?',
-                'answer' => 'Pending means your request is awaiting review. Confirmed means it has been accepted. Assigned means a technician has been assigned. In Progress means the job has started. Completed means the service job has been marked complete. Cancelled means the booking has been cancelled.',
+                'answer' => 'Pending: Your request is awaiting review. Confirmed: Your booking has been accepted. Assigned: A technician has been assigned. In Progress: The service work has started. Completed: The job has been marked complete. Cancelled: The booking has been cancelled.',
             ],
             [
                 'category' => 'Bookings',
                 'question' => 'Can I cancel or change my booking?',
-                'answer' => 'Please contact the service team to request a change or cancellation. Requests are subject to the booking status and the service team’s review.',
+                'answer' => 'Please contact the service team to request a booking change or cancellation. Your request will be reviewed based on the current booking status.',
             ],
             [
                 'category' => 'Pricing',
                 'question' => 'Where can I see service prices?',
-                'answer' => 'Available service prices are displayed on the Services page. The displayed price is the listed base price for that service.',
+                'answer' => 'Visit the Services page to browse available services and their listed prices. Prices shown are the displayed base prices for each service.',
             ],
             [
                 'category' => 'Technicians',
                 'question' => 'Will I know which technician is assigned?',
-                'answer' => 'Technician assignments are managed by the service team. Contact the team if you need further information about your appointment.',
+                'answer' => 'The service team manages technician assignments. Once an assignment is available, you can check your booking details or contact the team for further information.',
             ],
             [
                 'category' => 'Account',
                 'question' => 'Where can I find my previous bookings?',
-                'answer' => 'Sign in using the customer account associated with your bookings and open the My Bookings page. Your booking history is linked to your account.',
+                'answer' => 'Sign in using the customer account associated with your bookings and visit My Bookings. Your booking history is linked to your customer account.',
             ],
             [
                 'category' => 'Support',
                 'question' => 'What should I do if I need help?',
-                'answer' => 'Visit our Contact Us page and send your question to the service team. Include your booking reference if your question concerns an existing booking.',
+                'answer' => 'Visit our Contact Us page to send your question to the service team. If your enquiry concerns an existing booking, include your booking reference to help the team identify it.',
             ],
         ];
+
 
         ob_start();
         ?>
@@ -106,8 +108,7 @@ final class FaqPage
 
                     <?php foreach ($faqs as $index => $faq) : ?>
 
-                        <details class="ff-faq-item"
-                            <?php echo $index === 0 ? 'open' : ''; ?>>
+                        <details class="ff-faq-item">
 
                             <summary>
                                 <span class="ff-faq-question">
@@ -148,8 +149,9 @@ final class FaqPage
                 <h2>Still Have Questions?</h2>
 
                 <p>
-                    Our contact page is the place to send your
-                    questions and booking enquiries.
+                    Couldn't find the answer you were looking for?
+                    Our team is here to help with services, bookings,
+                    or any other enquiries. Get in touch with us.
                 </p>
 
                 <a href="<?php echo esc_url($contact_url); ?>"
