@@ -68,36 +68,49 @@ final class CustomerRepository
      *
      * Returns the new customer ID, or false on failure.
      */
+
+    /**
+     * Create a customer record.
+     *
+     * Returns the new customer ID, or false on failure.
+     */
     public function create(array $data): int|false
     {
         $now = current_time('mysql', true);
+        $user_id = isset($data['user_id']) && (int) $data['user_id'] > 0
+            ? (int) $data['user_id']
+            : null;
+
+        $insert_data = [
+            'user_id'       => $user_id,
+            'customer_type' => $data['customer_type'] ?? 'individual',
+            'first_name'    => $data['first_name'],
+            'last_name'     => $data['last_name'] ?? '',
+            'company_name'  => $data['company_name'] ?? null,
+            'email'         => $data['email'] ?? null,
+            'phone'         => $data['phone'] ?? null,
+            'status'        => 'active',
+            'created_at'    => $now,
+            'updated_at'    => $now,
+        ];
+
+        $formats = [
+            $user_id === null ? null : '%d',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+            '%s',
+        ];
 
         $inserted = $this->db->insert(
             $this->table,
-            [
-                'user_id'      => $data['user_id'] ?? null,
-                'customer_type' => $data['customer_type'] ?? 'individual',
-                'first_name'   => $data['first_name'],
-                'last_name'    => $data['last_name'] ?? '',
-                'company_name' => $data['company_name'] ?? null,
-                'email'        => $data['email'] ?? null,
-                'phone'        => $data['phone'] ?? null,
-                'status'       => 'active',
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ],
-            [
-                '%d',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-                '%s',
-            ]
+            $insert_data,
+            $formats
         );
 
         if ($inserted === false) {
@@ -106,6 +119,7 @@ final class CustomerRepository
 
         return (int) $this->db->insert_id;
     }
+
 
     /**
      * Delete a customer record.

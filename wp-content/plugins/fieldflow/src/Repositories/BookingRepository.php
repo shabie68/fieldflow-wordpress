@@ -127,6 +127,43 @@ final class BookingRepository
         return $booking ?: null;
     }
 
+
+    /**
+     * Find a guest booking using its booking number and customer phone.
+     *
+     * Returns only fields safe for the guest tracking screen.
+     */
+    public function findGuestBookingByNumberAndPhone(
+        string $booking_number,
+        string $phone
+    ): ?object {
+        global $wpdb;
+
+        $customers_table = $wpdb->prefix . 'customers';
+
+        $sql = $wpdb->prepare(
+            "SELECT
+                b.booking_number,
+                b.service_name,
+                b.requested_date,
+                b.requested_time,
+                b.status
+            FROM {$this->table} AS b
+            INNER JOIN {$customers_table} AS c
+                ON c.id = b.customer_id
+            WHERE b.booking_number = %s
+                AND c.phone = %s
+            LIMIT 1",
+            $booking_number,
+            $phone
+        );
+
+        $booking = $wpdb->get_row($sql);
+
+        return $booking ?: null;
+    }
+
+
     /**
      * Retrieve all bookings belonging to a customer.
      */

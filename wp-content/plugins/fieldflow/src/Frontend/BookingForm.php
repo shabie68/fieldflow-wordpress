@@ -68,6 +68,8 @@ final class BookingForm
             ? (new CustomerRepository())->findByUserId($user_id)
             : null;
 
+        $wp_user = $user_id ? get_userdata($user_id) : false;
+
         $addresses = $customer && $customer->status === 'active'
             ? (new CustomerAddressRepository())->findByCustomerId((int) $customer->id)
             : [];
@@ -198,6 +200,7 @@ final class BookingForm
                                     <input type="text"
                                         id="ff-first-name"
                                         name="first_name"
+                                        value="<?php echo esc_attr($wp_user ? $wp_user->first_name : ''); ?>"
                                         required
                                         placeholder="Enter your first name">
                                 </p>
@@ -207,6 +210,7 @@ final class BookingForm
                                     <input type="text"
                                         id="ff-last-name"
                                         name="last_name"
+                                        value="<?php echo esc_attr($wp_user ? $wp_user->last_name : ''); ?>"
                                         placeholder="Enter your last name">
                                 </p>
 
@@ -217,6 +221,7 @@ final class BookingForm
                                     <input type="email"
                                         id="ff-email"
                                         name="email"
+                                        value="<?php echo esc_attr($wp_user ? $wp_user->user_email : ''); ?>"
                                         required
                                         placeholder="your.email@example.com">
                                 </p>
@@ -506,13 +511,16 @@ final class BookingForm
                 wp_die('Please provide valid customer, contact, and address details.');
             }
 
-            if ($customers->findByEmail($email)) {
+            // Prevent duplicate guest customer records.
+            if (!$user_id && $customers->findByEmail($email)) {
                 wp_die(
                     'An account with this email already exists. Please log in or contact our team.'
                 );
             }
 
+
             $customer_id = $customers->create([
+                'user_id' => $user_id ?: null,
                 'first_name' => $first_name,
                 'last_name' => $last_name,
                 'email' => $email,

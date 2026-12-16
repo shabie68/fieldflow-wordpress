@@ -19,6 +19,16 @@ final class CustomerBookingHistory
         );
 
         add_action('wp_enqueue_scripts', [$this, 'enqueueAssets']);
+
+        add_action(
+            'admin_post_nopriv_fieldflow_guest_booking_lookup',
+            [$this, 'handleGuestBookingLookup']
+        );
+
+        add_action(
+            'admin_post_fieldflow_guest_booking_lookup',
+            [$this, 'handleGuestBookingLookup']
+        );
     }
 
     public function enqueueAssets(): void
@@ -42,14 +52,117 @@ final class CustomerBookingHistory
         }
     }
 
-    
+    /**
+     * Handle guest booking lookup submissions.
+     */
+    public function handleGuestBookingLookup(): void
+    {
+        $redirect_url = isset($_POST['redirect_to'])
+            ? esc_url_raw(wp_unslash($_POST['redirect_to']))
+            : home_url('/');
+
+        $redirect_url = wp_validate_redirect(
+            $redirect_url,
+            home_url('/')
+        );
+
+        $failure_url = add_query_arg(
+            'ff_guest_lookup',
+            'invalid',
+            $redirect_url
+        );
+
+        // Verify the form nonce.
+        $nonce = isset($_POST['fieldflow_guest_booking_nonce'])
+            ? sanitize_text_field(
+                wp_unslash($_POST['fieldflow_guest_booking_nonce'])
+            )
+            : '';
+
+        if (
+            !$nonce ||
+            !wp_verify_nonce($nonce, 'fieldflow_guest_booking_lookup')
+        ) {
+            wp_safe_redirect($failure_url);
+            exit;
+        }
+
+        // Rate limit lookup attempts by the visitor's IP address.
+        $ip_address = isset($_SERVER['REMOTE_ADDR'])
+            ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR']))
+            : 'unknown';
+
+        $rate_key = 'fieldflow_guest_lookup_rate_' .
+            hash_hmac('sha256', $ip_address, wp_salt('auth'));
+
+        $attempts = (int) get_transient($rate_key);
+
+        if ($attempts >= 5) {
+            wp_safe_redirect($failure_url);
+            exit;
+        }
+
+        set_transient(
+            $rate_key,
+            $attempts + 1,
+            15 * MINUTE_IN_SECONDS
+        );
+
+        // Validate submitted details.
+        $booking_number = isset($_POST['booking_number'])
+            ? trim(sanitize_text_field(wp_unslash($_POST['booking_number'])))
+            : '';
+
+        $phone = isset($_POST['phone'])
+            ? trim(sanitize_text_field(wp_unslash($_POST['phone'])))
+            : '';
+
+        if (
+            $booking_number === '' ||
+            $phone === '' ||
+            strlen($booking_number) > 50 ||
+            strlen($phone) > 30
+        ) {
+            wp_safe_redirect($failure_url);
+            exit;
+        }
+
+        // Verify the booking number and phone number together.
+        $booking = (new BookingRepository())
+            ->findGuestBookingByNumberAndPhone(
+                $booking_number,
+                $phone
+            );
+
+        if (!$booking) {
+            wp_safe_redirect($failure_url);
+            exit;
+        }
+
+        // Store only the limited booking information returned by the repository.
+        $token = wp_generate_password(40, false, false);
+
+        set_transient(
+            'fieldflow_guest_lookup_result_' . hash('sha256', $token),
+            $booking,
+            5 * MINUTE_IN_SECONDS
+        );
+
+        $success_url = add_query_arg(
+            'ff_guest_result',
+            $token,
+            $redirect_url
+        );
+
+        wp_safe_redirect($success_url);
+        exit;
+    }
+
+
     public function render(): string
     {
         if (!is_user_logged_in()) {
-            return sprintf(
-                '<div class="fieldflow-empty">Please <a href="%s">log in</a> to view your bookings.</div>',
-                esc_url(wp_login_url(get_permalink()))
-            );
+            return $this->renderGuestAccess();
         }
 
         $customer = (new CustomerRepository())->findByUserId(
@@ -358,7 +471,240 @@ final class CustomerBookingHistory
         return ob_get_clean();
     }
 
-        /**
+    /**
+     * Render the logged-out booking access page.
+     */
+    private function renderGuestAccess(): string
+    {
+        $login_url = wp_login_url(get_permalink());
+        $register_url = wp_registration_url();
+
+        $lookup_message = '';
+
+        $guest_token = isset($_GET['ff_guest_result'])
+            ? sanitize_text_field(wp_unslash($_GET['ff_guest_result']))
+            : '';
+
+        if ($guest_token !== '' && strlen($guest_token) === 40) {
+            $transient_key = 'fieldflow_guest_lookup_result_' .
+                hash('sha256', $guest_token);
+
+            $guest_booking = get_transient($transient_key);
+
+            if ($guest_booking) {
+                delete_transient($transient_key);
+
+                return $this->renderGuestBookingResult($guest_booking);
+            }
+        }
+
+        if (
+            isset($_GET['ff_guest_lookup']) &&
+            sanitize_key(wp_unslash($_GET['ff_guest_lookup'])) === 'invalid'
+        ) {
+            $lookup_message = '
+                <div class="fieldflow-empty" role="alert">
+                    We could not find a booking matching those details.
+                    Please check your booking ID and phone number and try again.
+                </div>
+            ';
+        }
+
+        ob_start();
+        ?>
+
+        <div class="fieldflow-customer-bookings">
+
+            <div class="fieldflow-bookings-header">
+                <div>
+                    <h2>Your Bookings, All in One Place</h2>
+                    <p>
+                        Log in to manage your service bookings, track progress,
+                        view appointment details, and stay updated.
+                    </p>
+                </div>
+            </div>
+
+            <div class="fieldflow-bookings-toolbar">
+                <a
+                    class="fieldflow-book-another"
+                    href="<?php echo esc_url($login_url); ?>"
+                >
+                    Log In to Your Account
+                </a>
+
+                <?php if (get_option('users_can_register')) : ?>
+                    <span>
+                        Don't have an account?
+                        <a href="<?php echo esc_url($register_url); ?>">
+                            Create one
+                        </a>
+                    </span>
+                <?php endif; ?>
+            </div>
+
+            <section class="fieldflow-booking-detail-section">
+                <h3>Track a Booking as a Guest</h3>
+
+                <p>
+                    Enter your booking ID and the phone number you used
+                    when making the booking.
+                </p>
+
+                <?php echo wp_kses_post($lookup_message); ?>
+
+                <form
+                    method="post"
+                    action="<?php echo esc_url(admin_url('admin-post.php')); ?>"
+                    class="fieldflow-guest-lookup-form"
+                >
+                    <input
+                        type="hidden"
+                        name="action"
+                        value="fieldflow_guest_booking_lookup"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="redirect_to"
+                        value="<?php echo esc_url(get_permalink()); ?>"
+                    >
+
+                    <?php
+                    wp_nonce_field(
+                        'fieldflow_guest_booking_lookup',
+                        'fieldflow_guest_booking_nonce'
+                    );
+                    ?>
+
+                    <p>
+                        <label for="fieldflow-guest-booking-number">
+                            Booking ID
+                        </label>
+
+                        <input
+                            type="text"
+                            id="fieldflow-guest-booking-number"
+                            name="booking_number"
+                            required
+                            maxlength="50"
+                        >
+                    </p>
+
+                    <p>
+                        <label for="fieldflow-guest-booking-phone">
+                            Phone Number
+                        </label>
+
+                        <input
+                            type="tel"
+                            id="fieldflow-guest-booking-phone"
+                            name="phone"
+                            required
+                            maxlength="30"
+                        >
+                    </p>
+
+                    <button type="submit">
+                        Find My Booking
+                    </button>
+                </form>
+            </section>
+
+        </div>
+
+        <?php
+
+        return ob_get_clean();
+    }
+
+    /**
+     * Render limited information for a verified guest booking.
+     */
+    private function renderGuestBookingResult(object $booking): string
+    {
+        $status = sanitize_html_class($booking->status);
+
+        $status_label = ucwords(
+            str_replace('_', ' ', $booking->status)
+        );
+
+        ob_start();
+        ?>
+
+        <div class="fieldflow-customer-bookings">
+
+            <div class="fieldflow-booking-detail-header">
+                <div>
+                    <h2>Booking Details</h2>
+
+                    <p>
+                        Booking ID:
+                        <strong>
+                            <?php echo esc_html($booking->booking_number); ?>
+                        </strong>
+                    </p>
+                </div>
+
+                <span class="fieldflow-booking-status status-<?php echo esc_attr($status); ?>">
+                    <?php echo esc_html($status_label); ?>
+                </span>
+            </div>
+
+            <section class="fieldflow-booking-detail-section">
+                <h3>Service Information</h3>
+
+                <div class="fieldflow-booking-detail-grid">
+                    <div>
+                        <span>Service</span>
+                        <strong>
+                            <?php echo esc_html($booking->service_name); ?>
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Requested Date</span>
+                        <strong>
+                            <?php
+                            echo esc_html(
+                                mysql2date(
+                                    get_option('date_format'),
+                                    $booking->requested_date
+                                )
+                            );
+                            ?>
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Requested Time</span>
+                        <strong>
+                            <?php
+                            echo esc_html(
+                                $booking->requested_time
+                                    ? substr($booking->requested_time, 0, 5)
+                                    : 'Not specified'
+                            );
+                            ?>
+                        </strong>
+                    </div>
+                </div>
+            </section>
+
+            <p>
+                <a href="<?php echo esc_url(remove_query_arg('ff_guest_result')); ?>">
+                    &larr; Back to booking lookup
+                </a>
+            </p>
+
+        </div>
+
+        <?php
+
+        return ob_get_clean();
+    }
+
+    /**
      * Render details for a booking belonging to the current customer.
      */
     private function renderBookingDetails(
