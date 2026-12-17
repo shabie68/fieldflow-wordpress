@@ -7,8 +7,9 @@
  * Version: 1.0.0
  * Requires at least: 6.8
  * Requires PHP: 8.2
- * Author: FieldFlow
+ * Author: Shabie Ul Hassan
  * License: MIT
+ * License URI: https://github.com/shabie68/fieldflow-wordpress/blob/main/LICENSE
  * Text Domain: fieldflow
  */
 
