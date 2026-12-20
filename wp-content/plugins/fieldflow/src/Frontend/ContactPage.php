@@ -144,7 +144,7 @@ final class ContactPage
         ob_start();
         ?>
 
-        <main class="ff-contact-page">
+        <div class="ff-contact-page">
 
             <section class="ff-contact-hero">
                 <span class="fieldflow-eyebrow">GET IN TOUCH</span>
@@ -315,7 +315,7 @@ final class ContactPage
 
             </section>
 
-        </main>
+        </div>
 
         <?php
 
