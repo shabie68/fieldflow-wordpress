@@ -4306,3 +4306,130 @@ body.page-id-6 .wp-block-post-content {
         padding: 20px;
     }
 }
+
+/* ==========================================
+   LEGAL PAGES — PRIVACY POLICY & TERMS
+========================================== */
+
+body.page-id-3 #wp--skip-link--target,
+body.page-id-27 #wp--skip-link--target {
+    width: 100%;
+    max-width: 1340px;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding: 64px clamp(20px, 5vw, 80px) 80px;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+body.page-id-3 .wp-block-post-title,
+body.page-id-27 .wp-block-post-title {
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0 24px;
+    color: #107fd0;
+    font-size: clamp(32px, 4vw, 46px);
+    font-weight: 750;
+    line-height: 1.2;
+    text-align: left;
+    border-bottom: 3px solid #107fd0;
+}
+
+body.page-id-3 .entry-content,
+body.page-id-27 .entry-content {
+    width: 100%;
+    max-width: 900px;
+    margin: 36px 0 0;
+    padding: 0;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+body.page-id-3 .entry-content > *,
+body.page-id-27 .entry-content > * {
+    max-width: 100%;
+    margin-left: 0 !important;
+    margin-right: auto !important;
+    text-align: left;
+}
+
+body.page-id-3 .entry-content > p,
+body.page-id-27 .entry-content > p {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #4b5563;
+    font-size: 16px;
+    line-height: 1.85;
+}
+
+body.page-id-3 .entry-content > h2,
+body.page-id-27 .entry-content > h2 {
+    margin-top: 38px;
+    margin-bottom: 16px;
+    color: #172b4d;
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+body.page-id-3 .entry-content > ul,
+body.page-id-27 .entry-content > ul,
+body.page-id-3 .entry-content > ol,
+body.page-id-27 .entry-content > ol {
+    margin-top: 0;
+    margin-bottom: 24px;
+    padding-left: 28px;
+    color: #4b5563;
+    font-size: 16px;
+    line-height: 1.85;
+}
+
+body.page-id-3 .entry-content li,
+body.page-id-27 .entry-content li {
+    margin-bottom: 9px;
+}
+
+body.page-id-3 .entry-content a,
+body.page-id-27 .entry-content a {
+    color: #107fd0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+body.page-id-3 .entry-content strong,
+body.page-id-27 .entry-content strong {
+    color: #26364b;
+}
+
+@media (max-width: 767px) {
+    body.page-id-3 #wp--skip-link--target,
+    body.page-id-27 #wp--skip-link--target {
+        padding: 42px 20px 55px;
+    }
+
+    body.page-id-3 .wp-block-post-title,
+    body.page-id-27 .wp-block-post-title {
+        font-size: 32px;
+        padding-bottom: 18px;
+    }
+
+    body.page-id-3 .entry-content,
+    body.page-id-27 .entry-content {
+        margin-top: 28px;
+    }
+
+    body.page-id-3 .entry-content > h2,
+    body.page-id-27 .entry-content > h2 {
+        margin-top: 30px;
+        font-size: 21px;
+    }
+
+    body.page-id-3 .entry-content > p,
+    body.page-id-27 .entry-content > p,
+    body.page-id-3 .entry-content > ul,
+    body.page-id-27 .entry-content > ul {
+        font-size: 15px;
+        line-height: 1.8;
+    }
+}
+
