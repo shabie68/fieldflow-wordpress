@@ -35,6 +35,18 @@ final class SiteLayout
                     <span>FieldFlow</span>
                 </a>
 
+                <button
+                    class="ff-mobile-menu-toggle"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="ff-mobile-navigation"
+                    aria-label="Open navigation menu"
+                >
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+
                 <nav class="ff-main-nav" aria-label="Main navigation">
                     <a href="<?php echo esc_url($home); ?>">Home</a>
                     <a href="<?php echo esc_url($services); ?>">Services</a>
@@ -56,6 +68,24 @@ final class SiteLayout
                 </div>
 
             </div>
+
+            <nav
+                class="ff-mobile-nav"
+                id="ff-mobile-navigation"
+                aria-label="Mobile navigation"
+                hidden
+            >
+                <a href="<?php echo esc_url($home); ?>">Home</a>
+                <a href="<?php echo esc_url($services); ?>">Services</a>
+                <a href="<?php echo esc_url($about); ?>">About Us</a>
+                <a href="<?php echo esc_url($faqs); ?>">FAQs</a>
+                <a href="<?php echo esc_url($contact); ?>">Contact</a>
+                <a href="<?php echo esc_url($bookings); ?>">My Bookings</a>
+                <a class="ff-mobile-nav-cta"
+                   href="<?php echo esc_url($booking); ?>">
+                    Book a Service
+                </a>
+            </nav>
         </header>
         <?php
     }
@@ -135,7 +165,15 @@ final class SiteLayout
             'fieldflow-frontend',
             plugins_url('../../assets/css/frontend.css', __FILE__),
             [],
-            '1.2.1'
+            '1.2.2'
+        );
+
+        wp_enqueue_script(
+            'fieldflow-mobile-navigation',
+            plugins_url('../../assets/js/mobile-navigation.js', __FILE__),
+            [],
+            '1.0.0',
+            true
         );
     }
 }
