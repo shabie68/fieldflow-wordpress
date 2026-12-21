@@ -507,14 +507,14 @@ final class TechnicianRepository
                                 OR assignments.unassigned_at >= bookings.completed_at
                             )
                             THEN TIMESTAMPDIFF(
-                                MINUTE,
+                                SECOND,
                                 assignments.assigned_at,
                                 bookings.completed_at
                             )
                         END
                     ),
                     2
-                ) AS average_completion_minutes
+                ) AS average_completion_seconds
 
             FROM {$this->table} AS technicians
 

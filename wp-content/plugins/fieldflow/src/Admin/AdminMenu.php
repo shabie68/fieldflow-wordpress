@@ -2421,7 +2421,7 @@ final class AdminMenu
             : 0;
 
         ?>
-        <div class="wrap">
+        <div class="wrap ff-performance-page">
             <h1><?php esc_html_e('Technician Performance', 'fieldflow'); ?></h1>
 
             <p>
@@ -2431,7 +2431,7 @@ final class AdminMenu
                 ); ?>
             </p>
 
-            <form method="get" style="margin: 20px 0;">
+            <form method="get" class="ff-performance-filters">
                 <input
                     type="hidden"
                     name="page"
@@ -2479,7 +2479,7 @@ final class AdminMenu
                 </a>
             </form>
 
-            <div style="display:flex; gap:15px; flex-wrap:wrap; margin:20px 0;">
+            <div class="ff-performance-summary">
 
                 <?php
                 $summary_cards = [
@@ -2492,9 +2492,9 @@ final class AdminMenu
                 ?>
 
                 <?php foreach ($summary_cards as $label => $value) : ?>
-                    <div class="card" style="min-width:150px; padding:15px; margin:0;">
+                    <div class="card ff-performance-card">
                         <h3><?php echo esc_html($label); ?></h3>
-                        <strong style="font-size:24px;">
+                        <strong>
                             <?php echo esc_html((string) $value); ?>
                         </strong>
                     </div>
@@ -2517,7 +2517,7 @@ final class AdminMenu
                             <th><?php esc_html_e('Cancelled', 'fieldflow'); ?></th>
                             <th><?php esc_html_e('In Progress', 'fieldflow'); ?></th>
                             <th><?php esc_html_e('Completion Rate', 'fieldflow'); ?></th>
-                            <th><?php esc_html_e('Avg. Completion (Minutes)', 'fieldflow'); ?></th>
+                            <th><?php esc_html_e('Avg. Completion Time', 'fieldflow'); ?></th>
                         </tr>
                     </thead>
 
@@ -2542,22 +2542,54 @@ final class AdminMenu
 
                                 <td>
                                     <?php
-                                    echo esc_html(
-                                        number_format((float) $row->completion_rate, 2) . '%'
+                                    $completion_rate = max(
+                                        0,
+                                        min(100, (float) $row->completion_rate)
                                     );
                                     ?>
+                                    <span class="ff-completion-rate">
+                                        <?php echo esc_html(number_format($completion_rate, 2) . '%'); ?>
+                                    </span>
+
+                                    <div
+                                        class="ff-completion-progress"
+                                        role="progressbar"
+                                        aria-label="<?php esc_attr_e('Completion rate', 'fieldflow'); ?>"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        aria-valuenow="<?php echo esc_attr((string) $completion_rate); ?>"
+                                    >
+                                        <span
+                                            class="ff-completion-progress-bar"
+                                            style="width: <?php echo esc_attr((string) $completion_rate); ?>%;"
+                                        ></span>
+                                    </div>
                                 </td>
 
                                 <td>
                                     <?php
-                                    echo $row->average_completion_minutes !== null
-                                        ? esc_html(
-                                            number_format(
-                                                (float) $row->average_completion_minutes,
-                                                2
-                                            )
-                                        )
-                                        : '—';
+                                    if ($row->average_completion_seconds === null) {
+                                        echo '—';
+                                    } else {
+                                        $total_seconds = (int) round(
+                                            (float) $row->average_completion_seconds
+                                        );
+
+                                        if ($total_seconds >= 3600) {
+                                            $hours = intdiv($total_seconds, 3600);
+                                            $minutes = intdiv($total_seconds % 3600, 60);
+
+                                            echo esc_html(
+                                                sprintf('%dh %dm', $hours, $minutes)
+                                            );
+                                        } elseif ($total_seconds >= 60) {
+                                            echo esc_html(
+                                                number_format($total_seconds / 60, 1) . ' min'
+                                            );
+                                        } else {
+                                            echo esc_html($total_seconds . ' sec');
+                                        }
+                                    }
                                     ?>
                                 </td>
                             </tr>
@@ -3435,11 +3467,21 @@ final class AdminMenu
                 [
                     'admin_page_fieldflow-add-customer',
                     'admin_page_fieldflow-add-booking',
+                    'fieldflow_page_fieldflow-technician-performance',
                 ],
                 true
             )
         ) {
             return;
+        }
+
+        if ($hook_suffix === 'fieldflow_page_fieldflow-technician-performance') {
+            wp_enqueue_style(
+                'fieldflow-admin',
+                FIELDFLOW_URL . 'assets/css/admin.css',
+                [],
+                FIELDFLOW_VERSION
+            );
         }
 
         if ($hook_suffix === 'admin_page_fieldflow-add-customer') {

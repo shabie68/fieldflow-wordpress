@@ -1,0 +1,208 @@
+/* =========================================================
+   FieldFlow - Technician Performance Dashboard
+   ========================================================= */
+
+.ff-performance-page {
+    max-width: 1440px;
+    margin-top: 24px;
+}
+
+.ff-performance-page > h1 {
+    color: #172b4d;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.ff-performance-page > p {
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 0;
+}
+
+/* Date filters */
+
+.ff-performance-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    margin: 24px 0 !important;
+}
+
+.ff-performance-filters label {
+    color: #334155;
+    font-weight: 600;
+}
+
+.ff-performance-filters input[type="date"] {
+    min-height: 36px;
+    border-color: #cbd5e1;
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+/* Summary cards */
+
+.ff-performance-summary {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(150px, 1fr));
+    gap: 16px;
+    margin: 24px 0 32px;
+}
+
+.ff-performance-summary .ff-performance-card {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    background: #fff;
+}
+
+.ff-performance-card h3 {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    margin: 0 0 14px;
+}
+
+.ff-performance-card strong {
+    display: block;
+    color: #172b4d;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+/* Performance table */
+
+.ff-performance-page > h2 {
+    color: #172b4d;
+    font-size: 19px;
+    font-weight: 700;
+    margin: 30px 0 16px;
+}
+
+.ff-performance-page table.widefat {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    border-spacing: 0;
+    overflow: hidden;
+    background: #fff;
+}
+
+.ff-performance-page table.widefat thead th {
+    background: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 14px 12px;
+    white-space: nowrap;
+}
+
+.ff-performance-page table.widefat tbody td {
+    color: #475569;
+    font-size: 13px;
+    padding: 15px 12px;
+    vertical-align: middle;
+}
+
+.ff-performance-page table.widefat tbody td strong {
+    color: #172b4d;
+}
+
+.ff-performance-page table.widefat tbody tr:hover td {
+    background: #f8fafc;
+}
+
+/* Responsive layout */
+
+@media screen and (max-width: 1200px) {
+    .ff-performance-summary {
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+    }
+}
+
+@media screen and (max-width: 782px) {
+    .ff-performance-page {
+        margin-right: 12px;
+    }
+
+    .ff-performance-page > h1 {
+        font-size: 23px;
+    }
+
+    .ff-performance-filters {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .ff-performance-filters input[type="date"] {
+        width: 100%;
+        max-width: 100%;
+        min-height: 40px;
+    }
+
+    .ff-performance-filters .button {
+        align-self: flex-start;
+    }
+
+    .ff-performance-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .ff-performance-summary .ff-performance-card {
+        padding: 16px;
+    }
+
+    .ff-performance-card strong {
+        font-size: 23px;
+    }
+
+    .ff-performance-page table.widefat {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .ff-performance-summary {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Technician completion-rate indicators */
+
+.ff-completion-rate {
+    display: inline-block;
+    color: #172b4d;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.ff-completion-progress {
+    width: 120px;
+    max-width: 100%;
+    height: 7px;
+    overflow: hidden;
+    background: #e2e8f0;
+    border-radius: 10px;
+}
+
+.ff-completion-progress-bar {
+    display: block;
+    height: 100%;
+    background: #2563eb;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
