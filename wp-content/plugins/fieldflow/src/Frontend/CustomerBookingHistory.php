@@ -170,7 +170,7 @@ final class CustomerBookingHistory
         );
 
         if (!$customer) {
-            return '<div class="fieldflow-empty">No customer profile is linked to your account. Please contact our team for assistance.</div>';
+            return $this->renderGuestAccess(false);
         }
 
         $customer_id = (int) $customer->id;
@@ -474,7 +474,7 @@ final class CustomerBookingHistory
     /**
      * Render the logged-out booking access page.
      */
-    private function renderGuestAccess(): string
+    private function renderGuestAccess(bool $show_account_actions = true): string
     {
         $login_url = wp_login_url(get_permalink());
         $register_url = wp_registration_url();
@@ -519,29 +519,36 @@ final class CustomerBookingHistory
                 <div>
                     <h2>Your Bookings, All in One Place</h2>
                     <p>
-                        Log in to manage your service bookings, track progress,
-                        view appointment details, and stay updated.
+                        <?php if ($show_account_actions) : ?>
+                            Log in to manage your service bookings, track progress,
+                            view appointment details, and stay updated.
+                        <?php else : ?>
+                            Your account isn't linked to a customer profile yet.
+                            You can still track an existing booking using your booking details.
+                        <?php endif; ?>
                     </p>
                 </div>
             </div>
 
-            <div class="fieldflow-bookings-toolbar">
-                <a
-                    class="fieldflow-book-another"
-                    href="<?php echo esc_url($login_url); ?>"
-                >
-                    Log In to Your Account
-                </a>
+            <?php if ($show_account_actions) : ?>
+                <div class="fieldflow-bookings-toolbar">
+                    <a
+                        class="fieldflow-book-another"
+                        href="<?php echo esc_url($login_url); ?>"
+                    >
+                        Log In to Your Account
+                    </a>
 
-                <?php if (get_option('users_can_register')) : ?>
-                    <span>
-                        Don't have an account?
-                        <a href="<?php echo esc_url($register_url); ?>">
-                            Create one
-                        </a>
-                    </span>
-                <?php endif; ?>
-            </div>
+                    <?php if (get_option('users_can_register')) : ?>
+                        <span>
+                            Don't have an account?
+                            <a href="<?php echo esc_url($register_url); ?>">
+                                Create one
+                            </a>
+                        </span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
 
             <section class="fieldflow-booking-detail-section">
                 <h3>Track a Booking as a Guest</h3>
